@@ -1,0 +1,12 @@
+{
+  "name": "cannon-cove-sea3d",
+  "private": true,
+  "description": "Builds ../sea3d.js (the three.js sea) from src/sea3d.js",
+  "scripts": {
+    "build": "esbuild sea3d.js --bundle --format=iife --minify --target=es2020 --outfile=../sea3d.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "three": "0.170.0"
+  }
+}

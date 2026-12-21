@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cannon Cove</title>
+<meta name="claude:search" content="Cannon Cove is a Caribbean pirate naval battle game for 2 to 4 captains: hide your fleet among island reefs, then take turns firing cannonballs, broadsides and spyglasses at rival seas until one fleet is left afloat. Host or join live lobbies, browse open coves, invite friends with a code, or practise against AI captains. Illustrated turquoise seas, palm islands and wooden sailing ships; a free-for-all twist on the classic grid battleship guessing game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#d9eee8,#061a20);--ink:light-dark(#0f262b,#e4f3f0);--mut:light-dark(#44646a,#94bcbc);
+--card:light-dark(#fbf5e6,#0c2a31);--line:light-dark(#c3dad3,#1d4750);
+--sea:light-dark(#109aa3,#0b5a66);--sea2:light-dark(#0a737f,#063a45);
+--sky1:light-dark(#ffb978,#0a1a36);--sky2:light-dark(#ffe0a6,#163a57);--sun:light-dark(#fff1c2,#e9eef7);
+--sand:#f1d59b;--sand2:#d8b166;--wood:#6e4325;--wood2:#8d5a32;--acc:#ff5b4a;--acc2:#c43a2c;--gold:#f4b731}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3,.pir{font-family:"Pirata One",Georgia,serif;font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
+h2{font-size:clamp(28px,4vw,38px)}h3{font-size:24px}
+p{margin:0}
+button{font:inherit;color:inherit}
+.btn{min-height:44px;padding:9px 18px;border-radius:12px;border:2px solid var(--wood);background:var(--sand);color:#2b1a0c;font-weight:800;cursor:pointer;box-shadow:0 3px 0 var(--wood);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--wood)}
+.btn.pri{background:var(--acc);border-color:var(--acc2);color:#fff;box-shadow:0 3px 0 var(--acc2)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line);box-shadow:none}
+.btn.sm{min-height:36px;padding:5px 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+label{font-weight:800;font-size:14px;display:block;margin-bottom:4px}
+.top{display:flex;align-items:center;gap:12px;padding:8px max(4vw,16px);background:var(--sea2);color:#fff;flex-wrap:wrap}
+.top .brand{display:flex;align-items:center;gap:10px;font-size:28px;cursor:pointer;background:none;border:0;padding:0;color:#fff}
+.top .sp{flex:1}
+.net{font-size:14px;font-weight:700;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.14);display:flex;align-items:center;gap:7px}
+.net i{width:9px;height:9px;border-radius:50%;background:#9aa;display:inline-block}
+.net.on i{background:#5ef0a0}.net.wait i{background:var(--gold)}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.hero{position:relative;color:#fff;overflow:hidden;background:var(--sea2)}
+.hero svg.scene{display:block;width:100%;height:clamp(230px,38vw,400px)}
+.hero .ttl{position:absolute;left:max(5vw,16px);bottom:clamp(18px,4vw,44px);max-width:min(560px,80%);text-shadow:0 2px 10px rgba(0,0,0,.45)}
+.hero h1{font-size:clamp(46px,8vw,92px)}
+.hero p{font-size:clamp(16px,2vw,19px);font-weight:700;margin-top:6px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:start}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:clamp(16px,2.4vw,24px)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.stack>*+*{margin-top:14px}
+.mut{color:var(--mut)}.sm{font-size:14px}
+.flags{display:flex;gap:8px;flex-wrap:wrap}
+.flags button{width:52px;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);padding:4px;cursor:pointer}
+.flags button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.flag{display:inline-block;width:34px;height:24px;vertical-align:middle;flex:none}
+.lob{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.lob:first-child{border-top:0}
+.lob .nm{font-weight:800;overflow-wrap:anywhere}
+.lob .gr{flex:1}
+.pill{font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;background:var(--line);white-space:nowrap}
+.pill.go{background:var(--acc);color:#fff}
+.empty{text-align:center;padding:26px 10px}
+.empty svg{width:120px;height:80px}
+.seg{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;white-space:nowrap;min-height:42px;border:0;background:transparent;cursor:pointer;font-weight:800;padding:6px 10px}
+.seg button[aria-pressed=true]{background:var(--sea2);color:#fff}
+.crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.mate{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;border:2px dashed var(--line);min-height:64px}
+.mate.full{border-style:solid;background:var(--card)}
+.mate b{overflow-wrap:anywhere}
+.code{font-family:"Pirata One",serif;font-size:30px;letter-spacing:.06em;color:var(--acc)}
+/* boards */
+.bdw{display:grid;grid-template-columns:18px minmax(0,1fr);grid-template-rows:18px auto;gap:3px;width:100%}
+.ax{display:grid;font-size:12px;font-weight:800;color:var(--mut);text-align:center;align-items:center}
+.ax.x{grid-template-columns:repeat(10,minmax(0,1fr));grid-column:2}
+.ax.y{grid-template-rows:repeat(10,minmax(0,1fr))}
+.bd{position:relative;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));aspect-ratio:1;border-radius:10px;overflow:hidden;border:3px solid var(--wood);
+background:#0b4d5c url(art/sea.webp) center/cover}
+:root[data-theme=dark] .bd{background-image:url(art/sea-night.webp)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .bd{background-image:url(art/sea-night.webp)}}
+.c{aspect-ratio:1;border:0;padding:0;margin:0;background:transparent;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2);position:relative;cursor:default;display:block;width:100%}
+.c svg{position:absolute;inset:4%;width:92%;height:92%;pointer-events:none}
+.bd.aim .c.ok{cursor:crosshair}
+.bd.aim .c.ok:hover,.c.pv{background:rgba(255,255,255,.28)}
+.c.pv.bad{background:rgba(255,91,74,.45)}
+.c.spot{background:rgba(244,183,49,.42)}
+.c.spot::after{content:"";position:absolute;inset:30%;border-radius:50%;border:3px dashed #ffe9a8}
+.c.isl{cursor:not-allowed}
+.lay{position:absolute;inset:0;pointer-events:none}
+.mk,.isl-i{position:absolute;width:15%;height:15%;margin:-2.5% 0 0 -2.5%;display:block;max-width:none}.mk img{position:absolute;inset:0;width:100%;height:100%}
+.mk.fire{filter:drop-shadow(0 0 5px rgba(255,130,40,.6))}.mk.fire .f2{animation:flick .9s ease-in-out infinite}@keyframes flick{50%{opacity:0}}
+.ship{position:absolute;display:block;max-width:none}
+.ship.ghost{opacity:.55}.ship.ghost.bad{opacity:.4;filter:grayscale(1) sepia(1) hue-rotate(-40deg) saturate(5)}
+.ship.wreck{opacity:.92}
+.pop{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.25)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.pop,.turnbar.me,.mk.fire .f2{animation:none!important}}
+/* battle */
+.bt{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(14px,2.4vw,28px);align-items:start}
+@media(max-width:860px){.bt{grid-template-columns:minmax(0,1fr)}}
+.turnbar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;background:var(--sea2);color:#fff;margin-bottom:14px;flex-wrap:wrap}
+.turnbar.me{background:var(--acc);animation:glow 1.6s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 0 0 6px rgba(255,91,74,.25)}}
+.turnbar .t{font-family:"Pirata One",serif;font-size:clamp(24px,3vw,30px);line-height:1.05;flex:1}
+.glass{font-weight:800;font-size:14px;background:rgba(0,0,0,.18);padding:3px 10px;border-radius:99px;white-space:nowrap}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);cursor:pointer;font-weight:800}
+.tabs button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 -4px 0 var(--acc)}
+.tabs button:disabled{opacity:.5;text-decoration:line-through;cursor:default}
+.weap{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.weap button{flex:1 1 140px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);cursor:pointer;text-align:left;min-height:56px}
+.weap button b{font-size:15px}.weap button span{font-size:13px;color:var(--mut)}
+.weap button[aria-pressed=true]{border-color:var(--acc);background:light-dark(#ffe9e5,#3a1d1d)}
+.weap button:disabled{opacity:.4;cursor:default}
+.caps{display:grid;gap:8px}
+.cap{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--card);border:2px solid var(--line)}
+.cap.now{border-color:var(--acc)}
+.cap.out{opacity:.55}
+.cap .who{flex:1;font-weight:800;overflow-wrap:anywhere;line-height:1.2}
+.cap .who small{display:block;font-weight:700;color:var(--mut);font-size:13px}
+.hulls{display:flex;gap:3px;align-items:center}
+.hulls i{height:8px;border-radius:4px;background:var(--wood2);display:block}
+.hulls i.x{background:var(--acc);opacity:.6}
+.log{list-style:none;padding:0;margin:0;font-size:14px;max-height:240px;overflow:auto}
+.log li{padding:6px 0;border-top:1px solid var(--line)}
+.log li:first-child{border-top:0}
+.log b{font-weight:800}
+.mine{max-width:340px}
+.spect{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+/* placement */
+.dock{display:grid;gap:8px}
+.dock button{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);cursor:pointer;text-align:left;font-weight:800}
+.dock button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.dock button.done{opacity:.6}
+.dock img{height:44px;flex:none;margin:-8px -6px}
+.place{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:start}
+@media(max-width:760px){.place{grid-template-columns:minmax(0,1fr)}}
+/* overlay + toast */
+.ov{position:fixed;inset:0;background:rgba(3,20,25,.62);display:grid;place-items:center;padding:16px;z-index:20}
+.ov .card{max-width:440px;width:100%;text-align:center}
+.ov svg{width:170px;height:120px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d1209;color:#fff;padding:10px 18px;border-radius:12px;font-weight:700;z-index:30;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgba(0,0,0,.35)}
+[hidden]{display:none!important}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.how div{display:flex;gap:12px;align-items:flex-start}
+.how svg,.how img{width:46px;height:46px;flex:none}.how img{transform:scale(1.35)}
+.how b{display:block}
+footer{padding:24px max(4vw,16px);text-align:center;color:var(--mut);font-size:14px}
+/* 3D sea */
+.b3{position:relative;width:100%;aspect-ratio:1/.86;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;background:radial-gradient(closest-side,rgba(0,0,0,.3),transparent) 50% 64%/94% 84% no-repeat}
+.b3.sm{aspect-ratio:1/.9}
+.b3 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+.sea3d-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.fxl{position:absolute;transform:translate(-50%,-50%);font:400 clamp(24px,3.4vw,34px)/1 "Pirata One",Georgia,serif;color:#fff;text-shadow:0 2px 0 #3a1c08,0 0 14px rgba(0,0,0,.55);white-space:nowrap;animation:fxl 1.5s ease-out forwards}
+.fxl.hit{color:#ffd166}.fxl.sunk{color:#ff7a5c;font-size:clamp(32px,4.8vw,48px)}.fxl.miss{color:#e8fbff}
+.b3.sm .fxl{font-size:20px}.b3.sm .fxl.sunk{font-size:27px}
+@keyframes fxl{0%{opacity:0;transform:translate(-50%,-20%) scale(.5)}14%{opacity:1;transform:translate(-50%,-70%) scale(1.12)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-170%) scale(1)}}
+.g3 .bd{background:none!important}.g3 #tgt,.g3 #mine,.g3 #pl-board{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ic{width:40px;height:40px;border-radius:10px;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;flex:none}
+.ic svg{width:22px;height:22px}.ic[aria-pressed=false] .on,.ic[aria-pressed=true] .off{display:none}.ic[aria-pressed=false]{opacity:.65}
+.cred summary{cursor:pointer;font-weight:800}.cred p{margin-top:8px}
+.turnbar.me{animation:tpulse 1.6s ease-in-out 2}@keyframes tpulse{50%{transform:scale(1.015);box-shadow:0 0 0 4px rgba(255,91,74,.35)}}
+@media(prefers-reduced-motion:reduce){.fxl{animation:none;opacity:0}.turnbar.me{animation:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-ball" viewBox="0 0 100 100"><circle cx="50" cy="54" r="30" fill="#2b2b2b"/><circle cx="40" cy="44" r="9" fill="#777"/><path d="M50 24L58 6" stroke="#ff5b4a" stroke-width="6" stroke-linecap="round"/></symbol>
+<symbol id="i-broad" viewBox="0 0 100 100"><path d="M4 30H26M4 50H26M4 70H26" stroke="#ff5b4a" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="50" r="12" fill="#2b2b2b"/><circle cx="64" cy="50" r="12" fill="#2b2b2b"/><circle cx="88" cy="50" r="12" fill="#2b2b2b"/></symbol>
+<symbol id="i-spy" viewBox="0 0 100 100"><g transform="rotate(-28 50 50)"><rect x="6" y="41" width="34" height="18" rx="4" fill="#8d5a32"/><rect x="38" y="37" width="30" height="26" rx="4" fill="#d49b35"/><rect x="66" y="33" width="24" height="34" rx="5" fill="#8d5a32"/><rect x="88" y="31" width="7" height="38" rx="3" fill="#f4b731"/></g></symbol>
+<symbol id="chest" viewBox="0 0 170 120"><ellipse cx="85" cy="110" rx="72" ry="8" fill="#000" opacity=".22"/><path d="M28 60Q85 8 142 60Z" fill="#8d5a32"/><path d="M28 60Q85 8 142 60" fill="none" stroke="#f4b731" stroke-width="5"/><rect x="28" y="58" width="114" height="50" rx="6" fill="#6e4325"/><rect x="28" y="58" width="114" height="9" fill="#4f2f19"/><rect x="50" y="58" width="7" height="50" fill="#f4b731"/><rect x="113" y="58" width="7" height="50" fill="#f4b731"/><rect x="77" y="64" width="16" height="20" rx="3" fill="#f4b731"/><circle cx="85" cy="72" r="3" fill="#4f2f19"/><g fill="#ffd34d" stroke="#c8901f" stroke-width="2"><circle cx="18" cy="102" r="9"/><circle cx="150" cy="100" r="9"/><circle cx="160" cy="109" r="7"/><circle cx="8" cy="110" r="6"/><circle cx="34" cy="110" r="6"/></g></symbol>
+<linearGradient id="hh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a6337"/><stop offset="1" stop-color="#4f2f19"/></linearGradient>
+<linearGradient id="hx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55504a"/><stop offset="1" stop-color="#262321"/></linearGradient>
+</defs>
+</svg>
+
+<header class="top">
+<button class="brand pir" id="home-btn" aria-label="Cannon Cove harbor"><svg class="flag" viewBox="0 0 34 24"><rect width="34" height="24" rx="3" fill="#ff5b4a"/><path d="M8 20Q16 10 26 5M26 20Q18 10 8 5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>Cannon Cove</button>
+<span class="sp"></span>
+<span class="net" id="net"><i></i><span id="net-t">Looking for the harbor…</span></span>
+<button class="ic" id="snd" aria-pressed="true" aria-label="Sound effects" title="Sound effects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path class="off" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+<button class="ic" id="mus" aria-pressed="true" aria-label="Music" title="Music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l11-2v12" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.6" fill="currentColor"/><circle cx="17.5" cy="15.5" r="2.6" fill="currentColor"/><path class="off" d="M3 3l18 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+<claude-share></claude-share>
+</header>
+
+<main>
+<section id="v-home">
+<div class="hero">
+<svg class="scene" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="hs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient>
+<linearGradient id="hw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sea)"/><stop offset="1" style="stop-color:var(--sea2)"/></linearGradient>
+<g id="hp"><path d="M0 0Q-8 -60 12 -118" stroke="#6e4325" stroke-width="9" fill="none" stroke-linecap="round"/><g fill="#2f9e57"><path d="M12 -118Q-30 -140 -62 -104Q-24 -122 12 -112Z"/><path d="M12 -118Q50 -150 92 -112Q50 -128 12 -112Z"/><path d="M12 -118Q-6 -160 -40 -162Q-6 -146 10 -114Z"/><path d="M12 -118Q40 -166 70 -160Q38 -146 14 -114Z"/><path d="M12 -116Q30 -88 60 -80Q34 -100 14 -112Z"/></g><circle cx="7" cy="-110" r="6" fill="#5b3a1e"/><circle cx="18" cy="-108" r="6" fill="#5b3a1e"/></g>
+</defs>
+<rect width="1200" height="262" fill="url(#hs)"/>
+<circle cx="860" cy="150" r="66" style="fill:var(--sun)"/>
+<path d="M0 254Q90 226 170 244Q230 212 330 248L330 262H0Z" fill="#2f7f80" opacity=".5"/>
+<path d="M430 256Q500 238 560 252L560 262H430Z" fill="#2f7f80" opacity=".4"/>
+<rect y="252" width="1200" height="148" fill="url(#hw)"/>
+<g style="fill:var(--sun)" opacity=".45"><rect x="810" y="264" width="100" height="4" rx="2"/><rect x="826" y="279" width="70" height="4" rx="2"/><rect x="840" y="294" width="44" height="3" rx="1.5"/></g>
+<g transform="translate(300 236) scale(.32)"><path d="M0 40L120 40L104 64L14 64Z" fill="#3b2a1d"/><path d="M60 40V-60" stroke="#3b2a1d" stroke-width="6"/><path d="M62 -56Q100 -10 64 34Z" fill="#efe4c8"/></g>
+<ellipse cx="1080" cy="328" rx="170" ry="18" fill="#8ee3da" opacity=".35"/>
+<path d="M930 320Q1010 262 1120 280Q1190 296 1230 324Q1080 342 930 320Z" fill="#f1d59b"/>
+<path d="M930 320Q1080 342 1230 324L1230 332Q1080 352 930 320Z" fill="#d8b166"/>
+<use href="#hp" transform="translate(1040 302)"/><use href="#hp" transform="translate(1120 306) scale(.72)"/>
+<g transform="translate(540 182) scale(.92)">
+<path d="M0 90L330 90Q356 92 372 70L360 130Q300 152 40 148Q12 140 0 90Z" fill="url(#hh)"/>
+<path d="M0 92L0 54L76 54L86 92Z" fill="#6e4325"/>
+<path d="M8 100L364 100" stroke="#f4b731" stroke-width="4"/>
+<g fill="#2b1a0c"><rect x="96" y="108" width="14" height="10" rx="2"/><rect x="136" y="110" width="14" height="10" rx="2"/><rect x="176" y="111" width="14" height="10" rx="2"/><rect x="216" y="111" width="14" height="10" rx="2"/><rect x="256" y="110" width="14" height="10" rx="2"/><rect x="296" y="108" width="14" height="10" rx="2"/></g>
+<path d="M110 92V-40M210 92V-84M300 92V-22M350 82L440 58" stroke="#4f2f19" stroke-width="7"/>
+<path d="M70 -30Q110 -40 150 -30Q156 0 150 30Q110 22 70 30Q64 0 70 -30Z" fill="#fbf3df"/>
+<path d="M64 38Q110 30 156 38Q162 62 156 84Q110 78 64 84Q58 62 64 38Z" fill="#f0e2c0"/>
+<path d="M160 -74Q210 -86 260 -74Q268 -36 260 0Q210 -8 160 0Q152 -36 160 -74Z" fill="#fbf3df"/>
+<path d="M154 8Q210 0 266 8Q274 44 266 82Q210 74 154 82Q146 44 154 8Z" fill="#f0e2c0"/>
+<path d="M264 -14Q300 -22 336 -14Q342 14 336 42Q300 36 264 42Q258 14 264 -14Z" fill="#fbf3df"/>
+<path d="M304 -18L430 64L310 72Z" fill="#ece0bd"/>
+<path d="M210 -84L254 -74L210 -62Z" fill="#ff5b4a"/>
+</g>
+<g stroke="#1f3a3e" stroke-width="3" fill="none" stroke-linecap="round"><path d="M430 96q12 -10 24 0q12 -10 24 0"/><path d="M486 70q9 -8 18 0q9 -8 18 0"/></g>
+<g stroke="#fff" stroke-opacity=".28" stroke-width="3" fill="none"><path d="M0 352Q50 338 100 352T200 352T300 352T400 352T500 352"/><path d="M560 380Q610 366 660 380T760 380T860 380T960 380"/><path d="M700 330Q740 320 780 330T860 330"/></g>
+</svg>
+<div class="ttl"><h1>Cannon Cove</h1><p>Hide your fleet among the reefs, out-shoot up to three rival captains, and keep the last hull afloat to take the treasure.</p></div>
+</div>
+
+<div class="wrap grid2">
+<div class="card stack">
+<div class="row"><h2 style="flex:1">Open coves</h2><span class="pill" id="online">Harbor closed</span></div>
+<div id="lobbies"></div>
+</div>
+<div class="stack">
+<div class="card stack">
+<h3>Your captain</h3>
+<div><label for="nm">Captain's name</label><input id="nm" maxlength="18" autocomplete="off"></div>
+<div><label id="fl-l">Colours</label><div class="flags" id="flags" role="group" aria-labelledby="fl-l"></div></div>
+</div>
+<div class="card stack">
+<h3>Host a cove</h3>
+<div><label for="lt">Cove name</label><input id="lt" maxlength="28" autocomplete="off" placeholder="Tortuga Tuesdays"></div>
+<div class="row">
+<div style="flex:1 1 120px"><label id="lm-l">Captains</label><div class="seg" id="lm" role="group" aria-labelledby="lm-l"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4" aria-pressed="true">4</button></div></div>
+<div style="flex:1 1 180px"><label id="lp-l">Who can find it</label><div class="seg" id="lp" role="group" aria-labelledby="lp-l"><button data-v="1" aria-pressed="true">Listed</button><button data-v="0">Invite only</button></div></div>
+</div>
+<button class="btn pri" id="host">Host a cove</button>
+<div class="row"><input id="jc" placeholder="Invite code, e.g. cove-k7q2m" style="flex:1 1 180px" autocomplete="off" aria-label="Invite code"><button class="btn" id="jbtn">Join</button></div>
+</div>
+<div class="card stack">
+<h3>Practice at sea</h3>
+<p class="mut sm">Battle AI captains on this device. No crew or connection needed.</p>
+<div class="row"><div class="seg" id="ai-n" style="flex:1 1 180px" role="group" aria-label="AI rivals"><button data-v="1" aria-pressed="true">1 rival</button><button data-v="2">2</button><button data-v="3">3</button></div><button class="btn" id="ai-go">Set sail</button></div>
+</div>
+</div>
+</div>
+
+<div class="wrap" style="padding-top:0"><div class="card stack"><h3>How a battle plays</h3>
+<div class="how">
+<div><img src="art/isle-0.webp" alt=""><p><b>Reef islands</b>Every sea has its own islands. Hulls can't sit on them and shots can't land there.</p></div>
+<div><svg viewBox="0 0 100 100"><use href="#i-ball"/></svg><p><b>Cannonball</b>One shot a turn at any rival's sea. Everyone sees the splashes and the fires.</p></div>
+<div><svg viewBox="0 0 100 100"><use href="#i-broad"/></svg><p><b>Broadside</b>Once a battle, while your Galleon floats: three cells in a row.</p></div>
+<div><svg viewBox="0 0 100 100"><use href="#i-spy"/></svg><p><b>Spyglass</b>Once a battle, while your Sloop floats: spot hulls in a 3×3 patch. Only you see them.</p></div>
+<div><svg viewBox="0 0 170 120"><use href="#chest"/></svg><p><b>Last hull afloat</b>Sink every rival ship. A captain who leaves the deck loses turns, then gets marooned.</p></div>
+</div>
+<details class="cred"><summary>Credits</summary><p class="mut sm">Ships, islands and effects built in Blender for Cannon Cove, with props from Kenney's Pirate Kit. Sound effects from OpenGameArt packs (Battle at Sea, Ocean Splash, Explosion Somewhere Far, Sea and River Wave Sounds, Fire Crackling, Coin Splash, Pleasing Bell, qubodup Impact, wooden crack hits, seagull ambience) and Kenney's interface, RPG and steel‑drum jingle packs. Music: Woffelsbacher Pirates, Port Town Loop and a victory sting from OpenGameArt. All assets are CC0 public domain.</p></details>
+</div></div>
+</section>
+
+<section id="v-lobby" hidden><div class="wrap stack">
+<div class="row"><div style="flex:1"><p class="mut sm" id="lb-vis"></p><h2 id="lb-t">Cove</h2></div><button class="btn ghost" id="lb-leave">Leave cove</button></div>
+<div class="card stack">
+<div class="row"><div style="flex:1"><label>Invite code</label><div class="code" id="lb-code"></div></div><button class="btn" id="lb-copy">Copy invite link</button></div>
+<input id="lb-link" readonly aria-label="Invite link">
+<p class="mut sm" id="lb-note">Friends open this link, or type the code on the harbor screen. They need to be signed in to Claude with access to this page.</p>
+</div>
+<div class="card stack">
+<div class="row"><h3 style="flex:1">Crew</h3><span class="pill" id="lb-n"></span></div>
+<div class="crew" id="lb-crew"></div>
+<p class="mut sm" id="lb-watch"></p>
+<div class="row" id="lb-host"><div class="seg" id="lb-vs" role="group" aria-label="Listing"><button data-v="1">Listed</button><button data-v="0">Invite only</button></div><span style="flex:1"></span><button class="btn pri" id="lb-start">Set sail</button></div>
+<p class="mut" id="lb-wait"></p>
+</div>
+</div></section>
+
+<section id="v-place" hidden><div class="wrap"><div class="place">
+<div><div class="turnbar"><span class="t" id="pl-t">Hide your fleet</span><span class="glass" id="pl-g"></span></div><div class="b3" id="pl3" hidden></div><div id="pl-board"></div></div>
+<div class="stack">
+<div class="card stack"><h3>Your fleet</h3><p class="mut sm">Pick a ship, then tap the sea. Tap a placed ship to lift it. Hulls can't sit on islands.</p>
+<div class="dock" id="dock"></div>
+<div class="row"><button class="btn" id="rot">Rotate (R)</button><button class="btn" id="rnd">Scatter</button></div>
+<button class="btn pri" id="ready" disabled>Ready to fight</button></div>
+<div class="card stack"><h3>Crews</h3><div class="caps" id="pl-caps"></div><button class="btn ghost" id="pl-leave">Back to harbor</button></div>
+</div></div></div></section>
+
+<section id="v-battle" hidden><div class="wrap">
+<div class="turnbar" id="tb"><span id="tb-f"></span><span class="t" id="tb-t"></span><span class="glass" id="tb-g" hidden></span></div>
+<div class="bt">
+<div><div class="tabs" id="tabs" role="group" aria-label="Choose a sea"></div><div class="b3" id="tgt3" hidden></div><div id="tgt"></div><div class="weap" id="weap" role="group" aria-label="Weapons"></div></div>
+<div class="stack">
+<div class="card stack" id="mine-c"><h3>Your sea</h3><div class="b3 sm" id="mine3" hidden></div><div class="mine" id="mine"></div></div>
+<div class="card stack"><h3>Captains</h3><div class="caps" id="caps"></div></div>
+<div class="card"><h3>Ship's log</h3><ul class="log" id="log"></ul></div>
+<button class="btn ghost" id="bt-leave">Abandon ship</button>
+</div></div>
+</div></section>
+</main>
+
+<div class="ov" id="ov" hidden><div class="card stack" role="dialog" aria-labelledby="ov-t"><svg viewBox="0 0 170 120"><use href="#chest"/></svg><h2 id="ov-t"></h2><p id="ov-p" class="mut"></p><div class="row" style="justify-content:center"><button class="btn pri" id="ov-a"></button><button class="btn ghost" id="ov-b">Back to harbor</button></div></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<footer>Cannon Cove · an original pirate naval battle for 2–4 captains</footer>
+<script src="sea3d.js" async></script>
+<script>
+{
+/* ---------- rules engine ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SH=[['Galleon',5],['Frigate',4],['Brigantine',3],['Schooner',3],['Sloop',2]];
+const FL=[['#17171b','skull'],['#b3261e','blades'],['#0b6e74','anchor'],['#5b2a86','moon'],['#1f6b33','palm'],['#c98204','star']];
+const AIN=['Calico Wren','Odessa Blackreef','Barnaby Brine','Lucía Sotavento','Pip Marrow','Admiral Grogg'];
+const NAMES=['Mara Saltwind','Jonas Reefcutter','Inés Tidecaller','Rook Halyard','Tamsin Gale','Bo Cutwater','Nell Spindrift','Ezra Keelhaul'];
+const COLS='ABCDEFGHIJ';
+const rng=s=>{s=s>>>0;return()=>{s=s+0x6D2B79F5>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
+const rint=n=>Math.random()*n|0;
+const pick=a=>a[rint(a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rint(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const cellName=c=>COLS[c%10]+(1+(c/10|0));
+const nb=c=>{const x=c%10,o=[];if(x>0)o.push(c-1);if(x<9)o.push(c+1);if(c>=10)o.push(c-10);if(c<90)o.push(c+10);return o};
+const row3=c=>[c-1,c,c+1].filter(q=>q>=0&&q<100&&(q/10|0)===(c/10|0));
+const box3=c=>{const x=c%10,y=c/10|0,o=[];for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&X<10&&Y>=0&&Y<10)o.push(Y*10+X)}return o};
+
+const islands=(seed,i)=>{const r=rng(seed*31+i*977+5),s=new Set();let g=0;
+  while(s.size<5&&g++<300){const c=r()*100|0,x=c%10,y=c/10|0;
+    if(x<1||x>8||y<1||y>8||s.has(c)||nb(c).some(n=>s.has(n)))continue;
+    s.add(c);if(s.size<5&&r()<.6){const n=r()<.5?c+1:c+10;if(n%10<9&&n<90&&!s.has(n))s.add(n)}}
+  return[...s].slice(0,5)};
+const shipCells=(v,i)=>{const c=v>>1,d=v&1;return Array.from({length:SH[i][1]},(_,k)=>d?c+k*10:c+k)};
+const fits=(v,i,block)=>{const c=v>>1,d=v&1,L=SH[i][1];if(d?(c/10|0)+L>10:c%10+L>10)return false;return shipCells(v,i).every(q=>!block.has(q))};
+const validFleet=(fl,isl)=>{if(!Array.isArray(fl)||fl.length!==5)return false;const b=new Set(isl);
+  for(let i=0;i<5;i++){const v=fl[i];if(!Number.isInteger(v)||v<0||v>199||!fits(v,i,b))return false;shipCells(v,i).forEach(q=>b.add(q))}return true};
+const randFleet=isl=>{for(let t=0;t<300;t++){const b=new Set(isl),fl=[];
+  for(let i=0;i<5;i++){for(let g=0;g<400;g++){const v=rint(200);if(fits(v,i,b)){fl.push(v);shipCells(v,i).forEach(q=>b.add(q));break}}if(fl.length<=i)break}
+  if(fl.length===5)return fl}return null};
+
+/* Replays the whole battle from the game definition, every fleet and every captain's shot list.
+   Shot code: kind*1000 + targetIndex*100 + cell. kind 0 cannonball, 1 broadside, 2 spyglass. */
+const sim=G=>{
+  const n=G.o.length,sk=new Set(G.sk||[]);
+  const P=G.o.map((id,i)=>{const fl=G.fl[id],owner=new Map();
+    if(fl)fl.forEach((v,si)=>shipCells(v,si).forEach(c=>owner.set(c,si)));
+    return{id,i,nm:G.nm[i],fg:G.fg[i],isl:new Set(islands(G.s,i)),fl:fl||null,owner,mk:new Map(),hits:[0,0,0,0,0],sunk:[!1,!1,!1,!1,!1],out:!1,why:'',j:0,skips:0,b:0,s:0,spy:[]}});
+  const log=[];let k=0,cur=0,win=null;
+  const nxt=c=>{for(let d=1;d<=n;d++){const q=(c+d)%n;if(!P[q].out)return q}return c};
+  if(P.some(p=>!p.fl))return{P,log,k,cur:-1,win,ready:!1};
+  for(let guard=0;guard<4000;guard++){
+    const A=P.filter(p=>!p.out);if(A.length<=1){win=A[0]||null;break}
+    const p=P[cur];
+    if(sk.has(k)){p.skips++;log.push({k,t:'skip',by:cur});
+      if(p.skips>=2){p.out=!0;p.why='marooned';log.push({k,t:'out',by:cur,why:'marooned'})}
+      k++;cur=nxt(cur);continue}
+    const s=(G.sh[p.id]||[])[p.j];
+    if(s==null)return{P,log,k,cur,win:null,ready:!0};
+    p.j++;p.skips=0;
+    const kind=s/1000|0,t=(s/100|0)%10,c=s%100,T=P[t];
+    let ok=kind<=2&&T&&t!==cur&&!T.out&&!T.isl.has(c);
+    if(ok&&kind===0)ok=!T.mk.has(c);
+    if(ok&&kind===1)ok=!p.b&&!p.sunk[0];
+    if(ok&&kind===2)ok=!p.s&&!p.sunk[4];
+    if(!ok){log.push({k,t:'void',by:cur});k++;cur=nxt(cur);continue}
+    if(kind===2){p.s=1;const seen=box3(c).filter(x=>T.owner.has(x)&&!T.mk.has(x));p.spy.push({t,c,seen});log.push({k,t:'spy',by:cur,to:t,c,n:seen.length})}
+    else{if(kind===1)p.b=1;
+      const cells=kind?row3(c).filter(x=>!T.isl.has(x)&&!T.mk.has(x)):[c],sunk=[];let hits=0;
+      for(const x of cells){if(T.owner.has(x)){const si=T.owner.get(x);T.mk.set(x,'h');hits++;if(++T.hits[si]===SH[si][1]){T.sunk[si]=!0;sunk.push(si)}}else T.mk.set(x,'m')}
+      log.push({k,t:kind?'broad':'shot',by:cur,to:t,c,cells,hits,sunk});
+      if(T.sunk.every(Boolean)){T.out=!0;T.why='sunk';log.push({k,t:'out',by:t,why:'sunk',killer:cur})}}
+    k++;cur=nxt(cur);
+  }
+  return{P,log,k,cur:win?-1:cur,win,ready:!0};
+};
+
+/* AI captain: hunts on a checkerboard, then finishes wounded ships. Uses only what every captain can see. */
+const free=(T,c)=>!T.isl.has(c)&&!T.mk.has(c);
+const aiShot=(st,me)=>{
+  const p=st.P[me],foes=st.P.filter(q=>!q.out&&q.i!==me);
+  for(const T of shuffle(foes)){
+    const open=[...T.mk].filter(([c,v])=>v==='h'&&!T.sunk[T.owner.get(c)]).map(([c])=>c);
+    if(!open.length)continue;
+    let cand=[];
+    if(open.length>1){const xs=open.map(c=>c%10),ys=open.map(c=>c/10|0);
+      if(new Set(ys).size===1)cand=[Math.min(...xs)-1,Math.max(...xs)+1].filter(x=>x>=0&&x<10).map(x=>ys[0]*10+x);
+      else if(new Set(xs).size===1)cand=[Math.min(...ys)-1,Math.max(...ys)+1].filter(y=>y>=0&&y<10).map(y=>y*10+xs[0]);
+      cand=cand.filter(c=>free(T,c))}
+    if(!cand.length)cand=open.flatMap(nb).filter(c=>free(T,c));
+    if(cand.length)return T.i*100+pick(cand);
+  }
+  const T=pick(foes);let cells=[];
+  for(let c=0;c<100;c++)if(free(T,c)&&(c%10+(c/10|0))%2===0)cells.push(c);
+  if(!cells.length)for(let c=0;c<100;c++)if(free(T,c))cells.push(c);
+  if(!p.b&&!p.sunk[0]&&Math.random()<.22){const g=cells.filter(c=>row3(c).filter(q=>free(T,q)).length===3);if(g.length)return 1000+T.i*100+pick(g)}
+  return T.i*100+pick(cells);
+};
+
+/* ---------- art ---------- */
+const flagSVG=i=>{const[f,e]=FL[(i|0)%FL.length];const em={
+  skull:`<circle cx="17" cy="9.5" r="5" fill="#fff"/><rect x="14.2" y="12" width="5.6" height="4" rx="1" fill="#fff"/><circle cx="15.2" cy="9.4" r="1.4" fill="${f}"/><circle cx="18.8" cy="9.4" r="1.4" fill="${f}"/><path d="M9 17.5L25 21.5M25 17.5L9 21.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
+  blades:'<path d="M8 20Q16 10 26 5M26 20Q18 10 8 5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+  anchor:'<circle cx="17" cy="5.5" r="2.2" stroke="#fff" stroke-width="1.8" fill="none"/><path d="M17 8V20M12 11.5H22M9.5 15Q17 24 24.5 15" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  moon:`<circle cx="15.5" cy="12" r="7.5" fill="#fff"/><circle cx="19" cy="10" r="6.6" fill="${f}"/>`,
+  palm:'<path d="M17 21Q15.5 14 18 8.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M18 8.5Q11 4 6.5 9Q12 7 18 9.5ZM18 8.5Q25 3 29.5 8Q24 6 18 9.5ZM18 8.5Q16 2 11 2.5Q15 4.5 17.6 9Z" fill="#fff"/>',
+  star:'<path d="M17 3.5L19.6 9.6L26 10.2L21.1 14.4L22.6 20.8L17 17.4L11.4 20.8L12.9 14.4L8 10.2L14.4 9.6Z" fill="#fff"/>'}[e];
+  return`<svg class="flag" viewBox="0 0 34 24" aria-hidden="true"><rect width="34" height="24" rx="3" fill="${f}"/>${em}</svg>`};
+/* top-down hull, bow to the right; vertical ships are the same drawing turned 90 degrees */
+const SP=['galleon','frigate','brig','schooner','sloop'];
+const shipSVG=(i,v,cls='',sunk=!1)=>{const L=SH[i][1],c=v>>1,d=v&1;
+  return`<img class="ship ${cls}" src="art/ship-${SP[i]}${sunk?'-x':''}${d?'-v':''}.webp" alt="" draggable="false" style="left:${c%10*10-5}%;top:${(c/10|0)*10-5}%;width:${(d?2:L+1)*10}%;height:${(d?L+1:2)*10}%">`};
+const dockSVG=i=>`<img src="art/ship-${SP[i]}.webp" alt="">`;
+
+/* ---------- sound ---------- */
+const AU=(()=>{
+  const pref=Object.assign({fx:1,mu:1},(()=>{try{return JSON.parse(localStorage.getItem('cc:au'))}catch(e){return null}})()||{});
+  const FX=['cannon','boom','splash','hit','crack','sink','explode','place','creak','click','confirm','turn','win','lose','start','spy','coins','chest','gull1','gull2','waves','fire'];
+  const VOL={cannon:.8,boom:.55,splash:.65,hit:.75,crack:.4,sink:.55,explode:.7,place:.55,creak:.5,click:.22,confirm:.4,turn:.45,win:.6,lose:.5,start:.5,spy:.55,coins:.5,chest:.6,gull1:.16,gull2:.14,fire:.3};
+  const AC=window.AudioContext||window.webkitAudioContext;
+  let ctx=null,fxG,amG,muG,buf={},amb=null,ambV=.22,mus={},cur=null,want=null;
+  const unlock=()=>{if(!AC)return;
+    if(!ctx){try{ctx=new AC()}catch(e){return}
+      const out=ctx.createGain();out.connect(ctx.destination);
+      fxG=ctx.createGain();amG=ctx.createGain();muG=ctx.createGain();[fxG,amG,muG].forEach(g=>g.connect(out));
+      fxG.gain.value=amG.gain.value=pref.fx;
+      FX.forEach(n=>fetch('sfx/'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((y,f)=>ctx.decodeAudioData(b,y,f))).then(d=>{buf[n]=d;if(n==='waves')ambient()}).catch(()=>{}))}
+    if(ctx.state==='suspended')ctx.resume();
+    if(want!==void 0&&cur!==(pref.mu?want:null))music(want)};
+  const play=(n,o={})=>{if(!ctx||!buf[n]||!pref.fx)return;
+    const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf[n];s.playbackRate.value=(o.rate||1)*(1+(Math.random()-.5)*.07);
+    g.gain.value=(o.vol??1)*(VOL[n]||.5);s.connect(g);let node=g;
+    if(o.pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,o.pan));g.connect(p);node=p}
+    node.connect(fxG);s.start(ctx.currentTime+(o.delay||0))};
+  const whistle=o=>{if(!ctx||!pref.fx)return;const t=ctx.currentTime+(o.delay||0),d=Math.max(.3,o.dur||.8),os=ctx.createOscillator(),g=ctx.createGain();
+    os.type='sine';os.frequency.setValueAtTime(o.far?1800:1250,t);os.frequency.exponentialRampToValueAtTime(o.far?650:850,t+d);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(o.far?.045:.02,t+d*.35);g.gain.linearRampToValueAtTime(0,t+d);
+    os.connect(g);g.connect(fxG);os.start(t);os.stop(t+d+.05)};
+  const ambient=()=>{if(!ctx||!buf.waves||amb)return;amb=ctx.createBufferSource();amb.buffer=buf.waves;amb.loop=!0;amb.loopStart=.05;amb.loopEnd=buf.waves.duration-.05;
+    amb.g=ctx.createGain();amb.g.gain.value=ambV;amb.connect(amb.g);amb.g.connect(amG);amb.start()};
+  const track=n=>{if(mus[n])return mus[n];const m={g:ctx.createGain(),a:new Audio('music/'+n+'.mp3'),buf:void 0,src:null};
+    m.g.gain.value=0;m.g.connect(muG);m.a.loop=n!=='victory';m.a.preload='auto';
+    try{ctx.createMediaElementSource(m.a).connect(m.g)}catch(e){}
+    m.a.onerror=()=>{if(m.buf!==void 0)return;m.buf=null;fetch('music/'+n+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((y,f)=>ctx.decodeAudioData(b,y,f))).then(d=>{m.buf=d;if(cur===n)start(m,n)}).catch(()=>{})};
+    return mus[n]=m};
+  const start=(m,n)=>{if(m.buf){if(m.src)return;const s=ctx.createBufferSource();s.buffer=m.buf;s.loop=n!=='victory';s.connect(m.g);s.start();m.src=s}
+    else if(m.buf===void 0&&m.a.paused){if(n==='victory')m.a.currentTime=0;const p=m.a.play();p&&p.catch&&p.catch(()=>{if(cur===n)cur=null})}};
+  const stop=m=>{if(m.src){try{m.src.stop()}catch(e){}m.src=null}m.a.pause()};
+  const music=n=>{want=n;if(!ctx)return;
+    const t=ctx.currentTime,on=pref.mu?n:null;if(on===cur)return;cur=on;
+    for(const k in mus)if(k!==on){const m=mus[k];m.g.gain.setTargetAtTime(0,t,.35);clearTimeout(m.st);m.st=setTimeout(()=>{if(cur!==k)stop(m)},2200)}
+    if(!on)return;const m=track(on);clearTimeout(m.st);start(m,on);m.g.gain.setTargetAtTime(on==='victory'?.5:.3,t,.45)};
+  const sync=()=>{$('snd').setAttribute('aria-pressed',!!pref.fx);$('mus').setAttribute('aria-pressed',!!pref.mu)};
+  const set=(k,v)=>{pref[k]=v?1:0;ls.set('cc:au',pref);sync();unlock();
+    if(ctx){const t=ctx.currentTime;fxG.gain.setTargetAtTime(pref.fx,t,.05);amG.gain.setTargetAtTime(pref.fx,t,.3)}
+    if(k==='mu')music(want)};
+  const fx=(n,o={})=>{if(n==='whistle')return whistle(o);
+    if(n==='hit'){play('hit',o);play('crack',{...o,delay:(o.delay||0)+.06});play('fire',{...o,delay:(o.delay||0)+.5})}
+    else if(n==='sink'){play('explode',o);play('sink',{...o,delay:(o.delay||0)+.35})}
+    else play(n,o)};
+  setInterval(()=>{if(ctx&&pref.fx&&(view==='home'||view==='lobby'||view==='place')&&Math.random()<.06)play(Math.random()<.6?'gull1':'gull2',{pan:Math.random()*1.6-.8,vol:.6+Math.random()*.5})},1000);
+  return{unlock,fx,music,set,sync,amb:v=>{ambV=v;if(amb&&ctx)amb.g.gain.setTargetAtTime(v,ctx.currentTime,.8)},get pref(){return pref}}})();
+
+/* ---------- 3D sea (three.js views; the button grid stays underneath for keyboards and screen readers) ---------- */
+let V3=null;
+const isNight=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const mk3=P=>[...P.mk].map(([c,m])=>[c,m==='h'&&P.sunk[P.owner.get(c)]?'s':m]);
+const ships3=(P,all)=>P.fl?P.fl.map((v,i)=>({i,v,sunk:P.sunk[i]})).filter(x=>all||x.sunk):[];
+const init3d=()=>{if(V3||init3d.busy||!window.Sea3D||!Sea3D.supported())return;init3d.busy=1;
+  Sea3D.load('').then(()=>{
+    const sfx=(n,o)=>AU.fx(n,o);
+    V3={tgt:Sea3D.view($('tgt3'),{sfx,onPick:c=>onTarget(c)}),
+        mine:Sea3D.view($('mine3'),{sfx,small:!0}),
+        pl:Sea3D.view($('pl3'),{sfx,onPick:c=>placeAt(c),onHover:(c,t)=>{if(c==null||t==='mouse')ghost(c)}})};
+    const nt=()=>{const n=isNight();for(const k in V3)V3[k].setNight(n)};nt();
+    new MutationObserver(nt).observe(document.documentElement,{attributes:!0,attributeFilter:['data-theme']});
+    try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',nt)}catch(e){}
+    for(const id of['tgt3','mine3','pl3'])$(id).hidden=!1;
+    document.body.classList.add('g3');if(S.me)route()}).catch(e=>{console.warn('3D sea unavailable',e)})};
+addEventListener('sea3d',init3d);
+
+/* ---------- state ---------- */
+const ART_URL='https://claude.ai/artifact/BQ1f644hJZrp1m7a1X1Bxb';
+const TURN=90;
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const ss={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+const uid=n=>Array.from({length:n},()=>'abcdefghjkmnpqrstuvwxyz23456789'[rint(31)]).join('');
+let S={me:null,name:'',flag:0,mode:null,code:null,j:0,L:null,isHost:!1,G:null,place:null,tab:null,weap:0,aim:null,lm:4,lp:1,ain:1};
+let st=null,view='home',room=null,lob=null,mainPeers=[],lobPeers=[],netOK=!1,turnAt=Date.now(),lastK=-1,aiT=null,aiK=-1,quit=new Set(),seenLog=0;
+const save=()=>{ls.set('cc:me',{name:S.name,flag:S.flag});if(S.mode==='net'&&S.code&&S.G)ls.set('cc:g:'+S.code,{G:S.G,j:S.j,L:S.L})};
+const myIdx=()=>S.G?S.G.o.indexOf(S.me):-1;
+
+/* ---------- live harbor (room capability) ---------- */
+const sanL=L=>L&&typeof L==='object'?{t:String(L.t||'Cove').slice(0,28),m:Math.min(4,Math.max(2,L.m|0||4)),pub:!!L.pub}:null;
+const validG=g=>g&&typeof g==='object'&&typeof g.id==='string'&&g.id.length<=12&&Number.isFinite(g.t)&&Number.isInteger(g.s)&&Array.isArray(g.o)&&g.o.length>=2&&g.o.length<=4&&g.o.every(x=>typeof x==='string'&&x.length<=24)&&Array.isArray(g.nm)&&g.nm.length===g.o.length&&Array.isArray(g.fg)&&g.fg.length===g.o.length;
+const crewList=()=>{const m=new Map();
+  for(const p of lobPeers){const x=p.presence||{};if(typeof x.id!=='string'||!x.id||x.id.length>24)continue;
+    if(m.has(x.id)&&!p.sameTab)continue;
+    m.set(x.id,{id:x.id,n:String(x.n||'Captain').slice(0,18),f:Math.abs(x.f|0)%FL.length,j:Number(x.j)||0,L:x.L,g:x.g,gi:x.gi,fl:x.fl,sh:x.sh,sk:x.sk,q:x.q,me:x.id===S.me})}
+  if(!m.has(S.me))m.set(S.me,{id:S.me,n:S.name,f:S.flag,j:S.j,L:S.isHost?S.L:null,me:!0});
+  return[...m.values()].sort((a,b)=>a.j-b.j||(a.id<b.id?-1:1))};
+let lastMain='',lastCove='';
+const hostInfo=()=>{if(S.mode!=='net'||!lob||!S.isHost||!S.L||!S.L.pub)return null;
+  return{c:S.code,t:S.L.t,p:Math.min(crewList().length,S.L.m),m:S.L.m,st:S.G&&!(st&&st.win)?1:0}};
+const pushMain=()=>{if(!room)return;const p={id:S.me,n:S.name,f:S.flag,h:hostInfo()},js=JSON.stringify(p);if(js===lastMain)return;lastMain=js;room.presence(p).catch(()=>{})};
+const pushCove=(extra)=>{if(!lob)return;const G=S.G;
+  const p={id:S.me,n:S.name,f:S.flag,j:S.j,L:S.isHost?S.L:null,g:G?{id:G.id,t:G.t,s:G.s,o:G.o,nm:G.nm,fg:G.fg}:null,gi:G?G.id:null,fl:G&&G.fl[S.me]||null,sh:G&&G.sh[S.me]||null,sk:G&&G.sk.length?G.sk:null,q:null,...extra};
+  const js=JSON.stringify(p);if(js===lastCove)return;lastCove=js;lob.presence(p).catch(e=>console.warn('presence',e&&e.message))};
+const setNet=s=>{netOK=s==='on';$('net').className='net '+s;$('net-t').textContent={on:'Live harbor',wait:'Reconnecting…',off:'Practice mode'}[s];if(view==='home')renderLobbies()};
+/* ---------- public-site transport: free public MQTT brokers over WebSocket (used outside Claude) ---------- */
+const MQ_URLS=window.CC_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],MQ_PRE='cannoncove-v1/';
+const te=new TextEncoder(),td=new TextDecoder();
+const mqStr=s=>{const b=te.encode(s);return[b.length>>8,b.length&255,...b]};
+const mqPkt=(h,body)=>{const len=[];let n=body.length;do{let d=n&127;n>>=7;if(n)d|=128;len.push(d)}while(n);return new Uint8Array([h,...len,...body])};
+const mqConn=(url,id,will,on)=>{let ws,buf=new Uint8Array(0),ping=null,pid=1,dead=!1;
+  const send=p=>{if(ws&&ws.readyState===1)ws.send(p)};
+  const fin=()=>{if(dead)return;dead=!0;clearInterval(ping);on.close()};
+  try{ws=new WebSocket(url,['mqtt'])}catch(e){setTimeout(fin,0);return{sub(){},pub(){},end(){}}}
+  ws.binaryType='arraybuffer';
+  ws.onopen=()=>send(mqPkt(0x10,[...mqStr('MQTT'),4,0x26,0,30,...mqStr(id),...mqStr(will),0,0]));
+  ws.onmessage=e=>{if(!(e.data instanceof ArrayBuffer))return;const d=new Uint8Array(e.data),b=new Uint8Array(buf.length+d.length);b.set(buf);b.set(d,buf.length);buf=b;
+    for(;;){if(buf.length<2)return;let i=1,len=0,m=1,c;
+      do{if(i>=buf.length)return;c=buf[i++];len+=(c&127)*m;m*=128}while(c&128&&i<5);
+      if(buf.length<i+len)return;const h=buf[0],body=buf.slice(i,i+len);buf=buf.slice(i+len);
+      if(h>>4===2){if(body[1]===0){ping=setInterval(()=>send(new Uint8Array([0xC0,0])),20000);on.open()}else ws.close()}
+      else if(h>>4===3){const tl=body[0]<<8|body[1],q=h>>1&3;on.msg(td.decode(body.subarray(2,2+tl)),body.subarray(2+tl+(q?2:0)))}}};
+  ws.onclose=fin;ws.onerror=()=>{try{ws.close()}catch(e){}};
+  return{sub:f=>{pid=pid%65535+1;send(mqPkt(0x82,[pid>>8,pid&255,...mqStr(f),0]))},
+    pub:(t,str,ret)=>send(mqPkt(ret?0x31:0x30,[...mqStr(t),...te.encode(str)])),
+    end:()=>{send(new Uint8Array([0xE0,0]));setTimeout(()=>{try{ws.close()}catch(e){}},50)}}};
+const mqRoom=topic=>{const peer=uid(12),mine=topic+'/p/'+peer;let pres=null,pc=[],cc=[],closed=!1;
+  const B=MQ_URLS.map((url,i)=>({url,i,c:null,up:!1,seen:new Map(),retry:0}));
+  const emit=()=>{const now=Date.now(),m=new Map();
+    for(const b of B)for(const[k,v]of b.seen)if(now-v.rx<70000&&!(m.has(k)&&m.get(k).ts>=v.ts))m.set(k,v);
+    if(pres)m.set(peer,{p:pres});
+    const peers=[...m].map(([k,v])=>({peer:k,presence:v.p,sameTab:k===peer,isMe:k===peer}));
+    for(const f of pc)try{f({peers})}catch(e){console.error(e)}};
+  const status=()=>{const on=B.some(b=>b.up);for(const f of cc)f(on)};
+  const pubTo=b=>{if(b.up&&pres)b.c.pub(mine,JSON.stringify({p:pres,ts:Date.now()}),!0)};
+  const open=b=>{if(closed)return;
+    b.c=mqConn(b.url,'cc-'+peer+'-'+b.i,mine,{
+      open(){b.up=!0;b.retry=0;b.c.sub(topic+'/p/+');pubTo(b);status()},
+      msg(t,bytes){const k=t.slice(t.lastIndexOf('/')+1);if(k===peer||!/^[a-z0-9]{6,16}$/.test(k))return;
+        if(!bytes.length||bytes.length>8192){if(b.seen.delete(k))emit();return}
+        let m;try{m=JSON.parse(td.decode(bytes))}catch(e){return}
+        if(!m||typeof m!=='object'||!Number.isFinite(m.ts)||!m.p||typeof m.p!=='object')return;
+        const age=Date.now()-m.ts;
+        if(age>600000)b.c.pub(t,'',!0);
+        if(age>90000){if(b.seen.delete(k))emit();return}
+        b.seen.set(k,{p:m.p,ts:m.ts,rx:Date.now()});emit()},
+      close(){const was=b.up;b.up=!1;b.seen.clear();if(was){emit();status()}
+        if(!closed)setTimeout(()=>open(b),Math.min(30000,1500*2**b.retry++))}})};
+  B.forEach(open);
+  const hb=setInterval(()=>{B.forEach(pubTo);emit()},20000);
+  return{presence:async p=>{pres=p;B.forEach(pubTo);emit()},
+    onPeers:f=>{pc.push(f);setTimeout(emit,0)},
+    onConnection:f=>{cc.push(f);setTimeout(status,0)},
+    leave:async()=>{closed=!0;clearInterval(hb);for(const b of B)if(b.c){if(b.up)b.c.pub(mine,'',!0);b.c.end()}pc=[];cc=[]}}};
+const mqHarbor=()=>{const h=mqRoom(MQ_PRE+'harbor');h.join=async code=>mqRoom(MQ_PRE+'cove/'+code);return h};
+const connectHarbor=async()=>{
+  const use=window.claude&&window.claude.use;let r=null;
+  if(use){try{r=await use('room')}catch(e){}}
+  else if(!window.claude&&window.WebSocket&&window.TextEncoder)r=mqHarbor();
+  if(!r){room=null;setNet('off');return}
+  room=r;
+  r.onConnection(c=>setNet(c?'on':'wait'),()=>{});
+  r.onPeers(ch=>{mainPeers=ch.peers;if(view==='home')renderLobbies();pushMain()},()=>{room=null;setNet('off')});
+  pushMain();
+  const h=location.hash.slice(1);
+  if(S.mode==='net'&&S.code)joinCove(S.code,{resume:!0});
+  else if(/^cove-[a-z0-9]{5}$/.test(h)&&!S.mode)joinCove(h);
+};
+const joinCove=async(code,o={})=>{
+  if(!room){toast('Live coves need the harbor connection. Practice at sea works anywhere.');return}
+  if(!/^cove-[a-z0-9]{5}$/.test(code)){toast('Invite codes look like cove-k7q2m.');return}
+  if(S.mode==='ai'&&st&&st.ready&&!st.win&&!o.force){toast('Finish or leave your practice battle first.');return}
+  if(!o.resume){await leaveCove(!0);const sv=ls.get('cc:g:'+code);
+    S.G=sv&&sv.G||null;S.L=o.L||sv&&sv.L||null;S.isHost=!!o.L;S.j=sv&&sv.j||Date.now();S.place=null;S.tab=null}
+  S.mode='net';S.code=code;quit=new Set();
+  show('lobby');renderLobby();
+  try{lob=await room.join(code)}catch(e){toast('Could not reach that cove. Try again in a moment.');S.mode=null;S.code=null;route();return}
+  try{if(location.hash.slice(1)!==code)location.hash=code}catch(e){}
+  lob.onPeers(ch=>{lobPeers=ch.peers;syncCove()},()=>{lob=null;toast('Lost the cove. Rejoin from the harbor.')});
+  lastCove='';pushCove();syncCove();
+};
+const leaveCove=async(silent)=>{const l=lob;lob=null;lobPeers=[];lastCove='';
+  if(S.mode==='net'){S.mode=null;S.code=null;S.G=null;S.L=null;S.isHost=!1;S.place=null;st=null}
+  try{if(location.hash)location.hash=''}catch(e){}
+  pushMain();if(!silent)route();
+  if(l){try{await l.leave()}catch(e){}}};
+const syncCove=()=>{if(S.mode!=='net')return;
+  const crew=crewList(),host=crew.find(x=>x.L&&typeof x.L==='object'&&!x.me),mine=S.isHost;
+  if(host&&(!mine||host.j<S.j)){S.isHost=!1;S.L=sanL(host.L)}
+  else if(!host&&!mine&&crew[0]&&crew[0].me){S.isHost=!0;S.L=S.L||{t:`${S.name}'s cove`,m:4,pub:!1}}
+  let g=S.G;for(const x of crew)if(validG(x.g)&&(!g||x.g.t>g.t))g=x.g;
+  if(g&&(!S.G||g.id!==S.G.id)){S.G={id:g.id,t:g.t,s:g.s|0,o:g.o.slice(),nm:g.nm.map(v=>String(v).slice(0,18)),fg:g.fg.map(v=>Math.abs(v|0)%FL.length),fl:{},sh:{},sk:[]};S.place=null;S.tab=null;S.weap=0;S.aim=null;lastK=-1;seenLog=0}
+  const G=S.G;
+  if(G)for(const x of crew){if(x.q)quit.add(x.id);if(x.gi!==G.id)continue;const i=G.o.indexOf(x.id);if(i<0)continue;
+    if(!G.fl[x.id]&&validFleet(x.fl,islands(G.s,i)))G.fl[x.id]=x.fl.slice();
+    if(x.id!==S.me&&Array.isArray(x.sh)&&x.sh.length<=600&&x.sh.length>(G.sh[x.id]||[]).length&&x.sh.every(v=>Number.isInteger(v)&&v>=0&&v<3000))G.sh[x.id]=x.sh.slice();
+    if(Array.isArray(x.sk))for(const k of x.sk)if(Number.isInteger(k)&&k>=0&&k<9999&&!G.sk.includes(k))G.sk.push(k)}
+  pushCove();pushMain();save();refresh()};
+const startGame=()=>{if(!S.isHost||!S.L)return;const crew=crewList().slice(0,S.L.m);if(crew.length<2)return toast('You need at least two captains.');
+  S.G={id:uid(6),t:Date.now(),s:rint(1e9),o:crew.map(x=>x.id),nm:crew.map(x=>x.n),fg:crew.map(x=>x.f),fl:{},sh:{},sk:[]};
+  S.place=null;S.tab=null;S.weap=0;lastK=-1;seenLog=0;pushCove();pushMain();save();refresh()};
+
+/* ---------- views ---------- */
+let tT;
+const toast=m=>{const t=$('toast');t.textContent=m;t.hidden=!1;clearTimeout(tT);tT=setTimeout(()=>t.hidden=!0,3600)};
+const show=v=>{if(view===v)return;view=v;for(const s of['home','lobby','place','battle'])$('v-'+s).hidden=s!==v;try{scrollTo(0,0)}catch(e){}};
+const segSet=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==v)));
+const emptyArt=`<svg viewBox="0 0 120 80" aria-hidden="true"><ellipse cx="60" cy="66" rx="56" ry="10" fill="var(--sea)" opacity=".35"/><path d="M14 64Q40 40 66 46Q96 44 108 64Q60 76 14 64Z" fill="#f1d59b"/><path d="M58 58Q54 36 62 16" stroke="#7a4a26" stroke-width="4" fill="none"/><g fill="#2f9e57"><path d="M62 16Q46 8 32 20Q46 14 62 19Z"/><path d="M62 16Q76 6 92 16Q76 13 62 19Z"/><path d="M62 16Q56 0 42 2Q56 6 61 18Z"/></g></svg>`;
+const presentIds=()=>new Set(S.mode==='net'?crewList().map(x=>x.id):S.G?S.G.o:[]);
+
+const renderHome=()=>{const nm=$('nm');if(document.activeElement!==nm)nm.value=S.name;
+  $('flags').innerHTML=FL.map((f,i)=>`<button data-f="${i}" aria-pressed="${i===S.flag}" aria-label="${f[1]} flag">${flagSVG(i)}</button>`).join('');
+  segSet('lm',S.lm);segSet('lp',S.lp);segSet('ai-n',S.ain);renderLobbies()};
+const renderLobbies=()=>{const el=$('lobbies');
+  const n=new Set(mainPeers.map(p=>p.peer)).size;
+  $('online').textContent=room?`${n} captain${n===1?'':'s'} in port`:'Harbor closed';
+  if(!room){el.innerHTML=`<div class="empty">${emptyArt}<p><b>The live harbor isn't open in this view.</b></p><p class="mut sm">Live coves work for people signed in to Claude who have access to this page. Practice at sea works for everyone.</p></div>`;return}
+  const seen=new Map();
+  for(const p of mainPeers){const x=p.presence||{},h=x.h;if(!h||typeof h!=='object'||!/^cove-[a-z0-9]{5}$/.test(h.c))continue;
+    seen.set(h.c,{c:h.c,t:String(h.t||'Cove').slice(0,28),p:Math.max(1,h.p|0),m:Math.min(4,Math.max(2,h.m|0)),st:h.st?1:0,host:String(x.n||'Captain').slice(0,18),f:Math.abs(x.f|0)%FL.length})}
+  const L=[...seen.values()].sort((a,b)=>a.st-b.st||b.p-a.p);
+  if(!L.length){el.innerHTML=`<div class="empty">${emptyArt}<p><b>No coves open right now.</b></p><p class="mut sm">Host one and it shows up here for every captain in port.</p></div>`;return}
+  el.innerHTML=L.map(l=>`<div class="lob">${flagSVG(l.f)}<div class="gr"><div class="nm">${esc(l.t)}</div><div class="mut sm">Hosted by ${esc(l.host)}</div></div><span class="pill${l.st?' go':''}">${l.st?'At sea':`${l.p}/${l.m} crew`}</span><button class="btn sm" data-join="${esc(l.c)}">${l.st||l.p>=l.m?'Watch':'Join'}</button></div>`).join('')};
+
+const renderLobby=()=>{const L=S.L||{t:'Cove',m:4,pub:!1},crew=lob?crewList():[];
+  $('lb-t').textContent=L.t;$('lb-vis').textContent=L.pub?'Listed in open coves':'Invite only';
+  $('lb-code').textContent=S.code||'';$('lb-link').value=(window.claude?ART_URL:location.origin+location.pathname)+'#'+(S.code||'');
+  const slots=[];for(let i=0;i<L.m;i++){const x=crew[i];
+    slots.push(x?`<div class="mate full">${flagSVG(x.f)}<div><b>${esc(x.n)}</b>${x.me?' <span class="pill">you</span>':''}${(x.me?S.isHost:x.L)?' <span class="pill go">host</span>':''}</div></div>`:'<div class="mate"><span class="mut sm">Empty berth</span></div>')}
+  $('lb-crew').innerHTML=lob?slots.join(''):'<p class="mut">Rowing out to the cove…</p>';
+  $('lb-n').textContent=`${Math.min(crew.length,L.m)}/${L.m}`;
+  const extra=crew.slice(L.m);$('lb-watch').textContent=extra.length?'Watching from the docks: '+extra.map(x=>x.n).join(', '):'';
+  $('lb-host').hidden=!S.isHost;segSet('lb-vs',L.pub?1:0);$('lb-start').disabled=crew.length<2;
+  $('lb-wait').textContent=S.G&&!S.G.o.includes(S.me)?'A battle is forming. You can watch once the fleets are hidden.':S.isHost?(crew.length<2?'Waiting for at least one more captain. Share the invite.':'Set sail when your crew is aboard.'):'Waiting for the host to set sail.'};
+
+const boardHTML=(id,P,o={})=>{let cells='';
+  for(let c=0;c<100;c++){const isl=P.isl.has(c),m=P.mk.get(c),can=o.aim&&!isl&&!m;
+    cells+=`<button class="c${isl?' isl':''}${can?' ok':''}${o.spot&&o.spot.has(c)&&!m?' spot':''}" data-c="${c}" aria-label="${cellName(c)}${isl?', island':m==='h'?', hit':m==='m'?', miss':''}"${o.aim||o.click?'':' tabindex="-1"'}></button>`}
+  let marks='';
+  for(const c of P.isl)marks+=`<img class="isl-i" src="art/isle-${c%3}.webp" alt="" style="left:${c%10*10}%;top:${(c/10|0)*10}%">`;
+  let fx='';for(const[c,m]of P.mk){const sk=m==='h'&&P.sunk[P.owner.get(c)],pos=`style="left:${c%10*10}%;top:${(c/10|0)*10}%"`,pop=o.fresh&&o.fresh.has(c)?' pop':'';
+    fx+=m==='m'?`<img class="mk${pop}" src="art/fx-splash.webp" alt="" ${pos}>`:sk?`<img class="mk${pop}" src="art/fx-smoke.webp" alt="" ${pos}>`:`<span class="mk fire${pop}" ${pos}><img src="art/fx-fire0.webp" alt=""><img class="f2" src="art/fx-fire1.webp" alt=""></span>`}
+  return`<div class="bdw"><div class="ax x">${[...COLS].map(l=>`<span>${l}</span>`).join('')}</div><div class="ax y">${[...COLS].map((_,i)=>`<span>${i+1}</span>`).join('')}</div><div class="bd${o.aim?' aim':''}" id="${id}">${cells}<div class="lay">${marks}${o.ships||''}${fx}</div></div></div>`};
+const fleetSVG=(p,all)=>p.fl?p.fl.map((v,i)=>p.sunk[i]?shipSVG(i,v,'wreck',!0):all?shipSVG(i,v):'').join(''):'';
+
+const renderPlace=()=>{const G=S.G,mi=myIdx();if(mi<0)return;
+  const isl=islands(G.s,mi),P=S.place||(S.place={fl:[null,null,null,null,null],sel:0,d:0}),done=!!G.fl[S.me],fl=done?G.fl[S.me]:P.fl;
+  $('pl-board').innerHTML=boardHTML('pb',{isl:new Set(isl),mk:new Map()},{click:!done,ships:fl.map((v,i)=>v==null?'':shipSVG(i,v)).join('')});
+  $('dock').innerHTML=SH.map((s,i)=>`<button data-s="${i}" aria-pressed="${!done&&P.sel===i}" class="${fl[i]!=null?'done':''}"${done?' disabled':''}>${dockSVG(i)}<span>${s[0]} · ${s[1]}</span></button>`).join('');
+  $('ready').disabled=done||fl.some(v=>v==null);$('ready').textContent=done?'Ready. Waiting for rivals':'Ready to fight';
+  $('rot').disabled=$('rnd').disabled=done;
+  $('pl-t').textContent=done?'Fleet hidden':'Hide your fleet';
+  const w=G.o.filter(id=>!G.fl[id]).length;
+  $('pl-g').textContent=done?`Waiting for ${w} captain${w===1?'':'s'}`:`${fl.filter(v=>v!=null).length}/5 ships placed`;
+  $('pl-caps').innerHTML=G.o.map((id,i)=>`<div class="cap">${flagSVG(G.fg[i])}<div class="who">${esc(G.nm[i])}${id===S.me?' (you)':''}<small>${G.fl[id]?'Fleet hidden, ready':'Hiding ships…'}</small></div></div>`).join('');
+  $('pl-leave').textContent=S.mode==='net'?'Leave cove':'Back to harbor';pl3()};
+const pl3=()=>{if(!V3||!S.G)return;const G=S.G,mi=myIdx();if(mi<0)return;const P=S.place,done=!!G.fl[S.me],fl=done?G.fl[S.me]:P?P.fl:[];
+  let gh=null;if(!done&&P&&P.sel!=null&&hov!=null){const v=hov*2+P.d;gh={i:P.sel,v,ok:fits(v,P.sel,blockFor(P.fl,islands(G.s,mi),P.sel))}}
+  V3.pl.update({key:G.id+':pl'+mi,isl:islands(G.s,mi),ships:fl.map((v,i)=>v==null?null:{i,v}).filter(Boolean),mk:[],placing:!done,ghost:gh})};
+
+const sunkTxt=e=>e.sunk.length?` <b>${e.sunk.map(i=>SH[i][0]).join(' & ')} sunk!</b>`:'';
+const logLine=e=>{const P=st.P,by=P[e.by],to=P[e.to],nm=p=>p.id===S.me?'You':esc(p.nm),tn=p=>p.id===S.me?'you':esc(p.nm);
+  switch(e.t){
+    case'shot':return`<li><b>${nm(by)}</b> fired at ${tn(to)}, ${cellName(e.c)}: ${e.hits?'<b>hit!</b>':'splash.'}${sunkTxt(e)}</li>`;
+    case'broad':return`<li><b>${nm(by)}</b> loosed a broadside at ${tn(to)}: ${e.hits} hit${e.hits===1?'':'s'}.${sunkTxt(e)}</li>`;
+    case'spy':return`<li><b>${nm(by)}</b> raised a spyglass over ${tn(to)}${by.id===S.me?`: ${e.n} hull section${e.n===1?'':'s'} spotted`:''}.</li>`;
+    case'skip':return`<li><b>${nm(by)}</b> left the deck. Turn skipped.</li>`;
+    case'void':return`<li><b>${nm(by)}</b> fired wide.</li>`;
+    case'out':return`<li><b>${nm(by)}</b> ${e.why==='sunk'?'lost the last ship!':'got marooned.'}</li>`}
+  return''};
+const renderClock=()=>{const g=$('tb-g');
+  if(S.mode!=='net'||!st||!st.ready||st.win||!st.P[st.cur]){g.hidden=!0;return}
+  const cur=st.P[st.cur],el=(Date.now()-turnAt)/1000,away=!presentIds().has(cur.id),lim=quit.has(cur.id)?3:30;
+  g.hidden=!1;g.textContent=away?`Left the deck · skip in ${Math.max(0,Math.ceil(lim-el))}s`:`${Math.max(0,Math.ceil(TURN-el))}s left`};
+
+const renderBattle=()=>{const G=S.G,mi=myIdx(),me=mi>=0?st.P[mi]:null,cur=st.win?null:st.P[st.cur],myTurn=!!cur&&cur.id===S.me,here=presentIds();
+  $('tb').className='turnbar'+(myTurn?' me':'');
+  $('tb-f').innerHTML=flagSVG((st.win||cur||st.P[0]).fg);
+  $('tb-t').textContent=st.win?`${st.win.id===S.me?'You rule':st.win.nm+' rules'} the cove`:myTurn?'Your turn. Pick a sea and fire!':`${cur.nm} is taking aim…`;
+  const others=st.P.filter(p=>p.i!==mi);
+  if(S.tab==null||!st.P[S.tab]||S.tab===mi||(myTurn&&st.P[S.tab].out))S.tab=(others.find(p=>!p.out)||others[0]).i;
+  $('tabs').innerHTML=others.map(p=>`<button data-t="${p.i}" aria-pressed="${p.i===S.tab}">${flagSVG(p.fg)}<span>${esc(p.nm)}</span>${p.out?`<span class="pill">${p.why==='sunk'?'Sunk':'Marooned'}</span>`:''}</button>`).join('');
+  const T=st.P[S.tab],spot=new Set();
+  if(me)me.spy.filter(s=>s.t===T.i).forEach(s=>s.seen.forEach(c=>spot.add(c)));
+  $('tgt').innerHTML=boardHTML('tb-bd',T,{aim:myTurn&&!T.out,spot,fresh:S.fresh&&S.fresh.to===T.i?new Set(S.fresh.cells):null,ships:fleetSVG(T,!1)});
+  if(me&&!st.win){const W=[['Cannonball','One cell','i-ball',!0],['Broadside',me.b?'Fired':me.sunk[0]?'Galleon sunk':'3 in a row, once','i-broad',!me.b&&!me.sunk[0]],['Spyglass',me.s?'Used':me.sunk[4]?'Sloop sunk':'Spot a 3×3 patch, once','i-spy',!me.s&&!me.sunk[4]]];
+    if(!W[S.weap][3])S.weap=0;
+    $('weap').innerHTML=W.map((w,i)=>`<button data-w="${i}" aria-pressed="${S.weap===i}"${w[3]&&myTurn?'':' disabled'}><b><svg viewBox="0 0 100 100" width="20" height="20" style="vertical-align:-4px" aria-hidden="true"><use href="#${w[2]}"/></svg> ${w[0]}</b><span>${w[1]}</span></button>`).join('')}
+  else $('weap').innerHTML='';
+  $('mine-c').hidden=!me;
+  if(me)$('mine').innerHTML=boardHTML('my-bd',me,{ships:fleetSVG(me,!0),fresh:S.fresh&&S.fresh.to===mi?new Set(S.fresh.cells):null});
+  if(V3){V3.tgt.update({key:G.id+':'+T.i,isl:[...T.isl],ships:ships3(T,!1),mk:mk3(T),aim:myTurn&&!T.out,weap:S.weap,aimCell:S.aim,spot:[...spot].filter(c=>!T.mk.has(c))});
+    if(me)V3.mine.update({key:G.id+':'+mi,isl:[...me.isl],ships:ships3(me,!0),mk:mk3(me)})}
+  $('caps').innerHTML=st.P.map(p=>`<div class="cap${p.out?' out':''}${cur&&p.i===cur.i?' now':''}">${flagSVG(p.fg)}<div class="who">${esc(p.nm)}${p.id===S.me?' (you)':''}<small>${p.out?(p.why==='sunk'?'Fleet sunk':'Marooned'):!here.has(p.id)?'Left the deck':`${p.sunk.filter(x=>!x).length} ships afloat`}</small></div><div class="hulls" aria-hidden="true">${SH.map((s,i)=>`<i class="${p.sunk[i]?'x':''}" style="width:${s[1]*5}px"></i>`).join('')}</div></div>`).join('');
+  $('log').innerHTML=st.log.slice(-16).reverse().map(logLine).join('')||'<li class="mut">Cannons loaded. Waiting for the first shot.</li>';
+  $('bt-leave').textContent=me&&!st.win?'Abandon ship':'Back to harbor';
+  const ov=!!st.win&&S.dis!==G.id&&(!V3||Date.now()-winAt>2200);$('ov').hidden=!ov;
+  if(ov){const w=st.win,won=w.id===S.me;
+    $('ov-t').textContent=won?'The treasure is yours!':`${w.nm} takes the treasure`;
+    $('ov-p').textContent=(won?'Every rival fleet lies on the sea floor.':me?'Your fleet fought bravely.':'A fine battle to watch from the docks.')+(S.mode==='net'&&!S.isHost?' Your host can call a rematch.':'');
+    $('ov-a').textContent=S.mode==='ai'?'Play again':S.isHost?'Rematch':'View the seas'}
+  renderClock()};
+
+/* ---------- flow ---------- */
+let lastView=null,winSeen=null,winAt=0;
+const route=()=>{route0();
+  AU.music(view==='battle'&&st&&st.win?(st.win.id===S.me||myIdx()<0?'victory':null):view==='battle'?'battle':'harbor');AU.amb(view==='battle'?.13:.24);
+  if(view==='battle'&&lastView!=='battle'&&st&&!st.win)AU.fx('start');lastView=view};
+const route0=()=>{
+  if(!S.mode){$('ov').hidden=!0;show('home');renderHome();return}
+  const G=S.G,mi=myIdx();
+  if(!G){$('ov').hidden=!0;show('lobby');renderLobby();return}
+  if(mi>=0&&!G.fl[S.me]||(!st||!st.ready)&&mi>=0){$('ov').hidden=!0;show('place');renderPlace();return}
+  if(!st||!st.ready){show('lobby');renderLobby();return}
+  show('battle');renderBattle()};
+const announce=E=>{let msg=null,late=0;const mi=myIdx();
+  for(const e of E){
+    if(e.t==='shot'||e.t==='broad'||e.t==='spy'){const T=st.P[e.to];
+      if(mi<0&&e.t!=='spy')S.tab=e.to;
+      const v=V3&&(e.to===mi?V3.mine:e.to===S.tab?V3.tgt:null);
+      if(v&&e.t!=='spy'){v.shot({cells:e.cells,res:Object.fromEntries(e.cells.map(c=>[c,T.mk.get(c)])),sunk:e.sunk.map(i=>({i,v:T.fl[i]})),from:e.by===mi?'near':'far',kind:e.t==='broad'?1:0});late=1}
+      else if(v&&e.by===mi)v.shot({cells:[e.c],kind:2});
+      else if(!V3&&e.t!=='spy'){AU.fx(e.by===mi?'cannon':'boom');AU.fx(e.hits?'hit':'splash',{delay:.45});if(e.sunk.length)AU.fx('sink',{delay:.8})}
+      else if(!V3&&e.by===mi)AU.fx('spy')}
+    if(e.t==='shot'||e.t==='broad'){S.fresh={to:e.to,cells:e.cells};
+      if(e.sunk.length){const by=st.P[e.by],to=st.P[e.to];msg=`${by.id===S.me?'You':by.nm} sank ${to.id===S.me?'your':to.nm+'’s'} ${e.sunk.map(i=>SH[i][0]).join(' & ')}!`}}
+    if(e.t==='out'){const p=st.P[e.by];msg=p.id===S.me?(e.why==='sunk'?'Your last ship went down.':'You were marooned.'):`${p.nm} ${e.why==='sunk'?'is out of the fight!':'was marooned.'}`}}
+  if(msg){if(late)setTimeout(()=>toast(msg),1500);else toast(msg)}};
+const refresh=()=>{
+  st=S.G?sim(S.G):null;
+  if(st&&st.ready){
+    if(st.k!==lastK){lastK=st.k;turnAt=Date.now();S.aim=null;const c=st.P[st.cur];if(!st.win&&c&&c.id===S.me)AU.fx('turn',{delay:V3?1.6:.2})}
+    if(st.win&&winSeen!==S.G.id){winSeen=S.G.id;winAt=Date.now();if(V3)setTimeout(route,2300);const won=st.win.id===S.me,d=V3?1.6:.3;if(won){AU.fx('win',{delay:d});AU.fx('coins',{delay:d+.6});AU.fx('chest',{delay:d+1})}else if(myIdx()>=0)AU.fx('lose',{delay:d})}
+    if(seenLog<0||seenLog>st.log.length)seenLog=st.log.length;
+    const E=st.log.slice(seenLog);seenLog=st.log.length;if(E.length)announce(E)}
+  route();aiDrive()};
+const aiDrive=()=>{
+  if(S.mode!=='ai'||!st||!st.ready||st.win)return;
+  const p=st.P[st.cur];if(!p||p.id===S.me||aiK===st.k)return;
+  aiK=st.k;clearTimeout(aiT);
+  aiT=setTimeout(()=>{if(S.mode!=='ai'||!st||st.k!==aiK||st.win)return;(S.G.sh[p.id]||(S.G.sh[p.id]=[])).push(aiShot(st,st.cur));refresh()},(V3?1700:800)+rint(600))};
+const fire=code=>{const G=S.G;(G.sh[S.me]||(G.sh[S.me]=[])).push(code);S.aim=null;S.weap=0;if(S.mode==='net'){pushCove();save()}refresh()};
+const startAI=()=>{if(S.mode==='net')leaveCove(!0);
+  const n=S.ain,names=shuffle(AIN).slice(0,n),flags=shuffle([0,1,2,3,4,5].filter(f=>f!==S.flag)).slice(0,n);
+  S.mode='ai';S.code=null;S.isHost=!1;S.L=null;
+  S.G={id:'ai'+uid(4),t:Date.now(),s:rint(1e9),o:[S.me,...names.map((_,i)=>'ai'+i)],nm:[S.name,...names],fg:[S.flag,...flags],fl:{},sh:{},sk:[]};
+  S.G.o.forEach((id,i)=>{if(i)S.G.fl[id]=randFleet(islands(S.G.s,i))});
+  S.place=null;S.tab=null;S.weap=0;S.dis=null;S.fresh=null;lastK=-1;seenLog=0;aiK=-1;refresh()};
+const toHarbor=()=>{if(S.mode==='net')leaveCove();else{clearTimeout(aiT);S.mode=null;S.G=null;S.place=null;st=null;route()}};
+const tick=()=>{
+  if(view!=='battle'||!st||!st.ready||st.win||S.mode!=='net')return;
+  const cur=st.P[st.cur];if(!cur)return;
+  const el=(Date.now()-turnAt)/1000,here=presentIds();
+  if(cur.id===S.me){if(el>TURN){turnAt=Date.now();toast('The hourglass ran out, so your gunner fired.');fire(aiShot(st,st.cur));return}}
+  else if(!here.has(cur.id)){const lim=quit.has(cur.id)?3:30,actor=S.G.o.find((id,i)=>here.has(id)&&!st.P[i].out);
+    if(el>lim&&actor===S.me&&!S.G.sk.includes(st.k)){S.G.sk.push(st.k);pushCove();save();refresh();return}}
+  renderClock()};
+
+/* ---------- controls ---------- */
+const hostCove=()=>{if(!room)return toast('Live coves need the harbor connection. Practice at sea works anywhere.');
+  joinCove('cove-'+uid(5),{L:{t:($('lt').value.trim()||`${S.name}'s cove`).slice(0,28),m:S.lm,pub:!!S.lp}})};
+const segClick=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){fn(+b.dataset.v);segSet(id,b.dataset.v)}});
+$('nm').addEventListener('input',e=>{const v=e.target.value.replace(/\s+/g,' ').trim().slice(0,18);if(v){S.name=v;save();pushMain();pushCove()}});
+$('flags').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.flag=+b.dataset.f;save();pushMain();pushCove();renderHome()});
+segClick('lm',v=>S.lm=v);segClick('lp',v=>S.lp=v);segClick('ai-n',v=>S.ain=v);
+segClick('lb-vs',v=>{if(S.isHost&&S.L){S.L={...S.L,pub:!!v};pushCove();pushMain();save();renderLobby()}});
+$('host').onclick=hostCove;
+const joinTyped=()=>{const v=$('jc').value.trim().toLowerCase().replace(/^.*#/,'');joinCove(/^[a-z0-9]{5}$/.test(v)?'cove-'+v:v)};
+$('jbtn').onclick=joinTyped;
+$('jc').addEventListener('keydown',e=>{if(e.key==='Enter')joinTyped()});
+$('lobbies').addEventListener('click',e=>{const b=e.target.closest('[data-join]');if(b)joinCove(b.dataset.join)});
+$('ai-go').onclick=startAI;
+$('home-btn').onclick=()=>{if(st&&st.ready&&!st.win&&myIdx()>=0)return toast('Use Abandon ship to leave a battle.');if(S.mode)toHarbor()};
+$('lb-leave').onclick=()=>leaveCove();
+$('lb-start').onclick=startGame;
+$('lb-copy').onclick=()=>{const v=$('lb-link').value,f=()=>{$('lb-link').select();toast('Select the link above and copy it.')};
+  try{navigator.clipboard.writeText(v).then(()=>toast('Invite copied. Send it to your crew!'),f)}catch(e){f()}};
+
+/* placement */
+const blockFor=(fl,isl,skip)=>{const b=new Set(isl);fl.forEach((v,i)=>{if(v!=null&&i!==skip)shipCells(v,i).forEach(q=>b.add(q))});return b};
+let hov=null;
+const ghost=c=>{hov=c;pl3();const lay=document.querySelector('#pb .lay');if(!lay)return;const g=lay.querySelector('.ghost');if(g)g.remove();
+  const P=S.place;if(c==null||!P||P.sel==null||S.G.fl[S.me])return;
+  const v=c*2+P.d,ok=fits(v,P.sel,blockFor(P.fl,islands(S.G.s,myIdx()),P.sel));
+  lay.insertAdjacentHTML('beforeend',shipSVG(P.sel,v,'ghost'+(ok?'':' bad')))};
+const placeAt=c=>{const G=S.G,P=S.place;if(!P||G.fl[S.me])return;
+  const at=P.fl.findIndex((v,i)=>v!=null&&shipCells(v,i).includes(c));
+  if(at>=0){P.fl[at]=null;P.sel=at;AU.fx('creak');renderPlace();ghost(c);return}
+  if(P.sel==null)return;
+  const v=c*2+P.d;
+  if(!fits(v,P.sel,blockFor(P.fl,islands(G.s,myIdx()),P.sel)))return toast('That berth is blocked. Try another spot or rotate.');
+  P.fl[P.sel]=v;AU.fx('place');const nx=P.fl.findIndex(x=>x==null);P.sel=nx<0?null:nx;renderPlace()};
+const rotate=()=>{if(!S.place)return;S.place.d^=1;AU.fx('creak');ghost(hov)};
+const pbCell=e=>{const b=e.target.closest('#pb .c');return b?+b.dataset.c:null};
+$('pl-board').addEventListener('pointerover',e=>{const c=pbCell(e);if(c!=null&&e.pointerType==='mouse')ghost(c)});
+$('pl-board').addEventListener('pointerleave',()=>ghost(null));
+$('pl-board').addEventListener('click',e=>{const c=pbCell(e);if(c!=null)placeAt(c)});
+$('dock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S.place)return;const i=+b.dataset.s;
+  if(S.place.sel===i&&S.place.fl[i]==null)return rotate();S.place.sel=i;renderPlace()});
+$('rot').onclick=rotate;
+$('rnd').onclick=()=>{const P=S.place;if(!P)return;const f=randFleet(islands(S.G.s,myIdx()));if(f){P.fl=f;P.sel=null;[0,.12,.24].forEach(d=>AU.fx('place',{delay:d}));renderPlace()}};
+$('ready').onclick=()=>{const G=S.G,P=S.place;if(!P||P.fl.some(v=>v==null))return;
+  if(!validFleet(P.fl,islands(G.s,myIdx())))return toast('Some hulls overlap. Rearrange and try again.');
+  G.fl[S.me]=P.fl.slice();AU.fx('confirm');if(S.mode==='net'){pushCove();save()}refresh()};
+$('pl-leave').onclick=toHarbor;
+addEventListener('keydown',e=>{if(view==='place'&&(e.key==='r'||e.key==='R')&&e.target.tagName!=='INPUT'){e.preventDefault();rotate()}});
+
+/* battle */
+const preview=c=>{if(V3&&V3.tgt.state){V3.tgt.state.aimCell=S.aim;V3.tgt.paintMask()}const bd=$('tb-bd');if(!bd)return;bd.querySelectorAll('.pv').forEach(x=>x.classList.remove('pv'));
+  if(c==null||!st||!st.P[S.tab])return;const T=st.P[S.tab];
+  (S.weap===1?row3(c):S.weap===2?box3(c):[c]).forEach(q=>{if(!T.isl.has(q))bd.children[q].classList.add('pv')})};
+const onTarget=c=>{if(!st||st.win)return;const cur=st.P[st.cur];if(!cur||cur.id!==S.me)return;
+  const T=st.P[S.tab];if(!T||T.out||T.i===myIdx()||T.isl.has(c))return;
+  const k=S.weap;
+  if(k===0&&T.mk.has(c))return;
+  if(k===1&&!row3(c).some(q=>free(T,q)))return toast('Nothing left to hit there.');
+  if((k>0||V3)&&matchMedia('(hover: none)').matches&&S.aim!==c){S.aim=c;preview(c);if(tapHint++<2)toast('Tap again to fire.');return}
+  fire(k*1000+T.i*100+c)};
+$('tgt').addEventListener('click',e=>{const b=e.target.closest('.c');if(b)onTarget(+b.dataset.c)});
+$('tgt').addEventListener('pointerover',e=>{const b=e.target.closest('.c');if(b&&e.pointerType==='mouse'&&b.closest('.aim'))preview(+b.dataset.c)});
+$('tgt').addEventListener('pointerleave',()=>{if(S.aim==null)preview(null)});
+$('tgt').addEventListener('focusin',e=>{const b=e.target.closest('.c');if(b&&V3&&V3.tgt.state){V3.tgt.state.aimCell=+b.dataset.c;V3.tgt.paintMask()}});
+$('tgt').addEventListener('focusout',()=>{if(V3&&V3.tgt.state){V3.tgt.state.aimCell=S.aim;V3.tgt.paintMask()}});
+$('pl-board').addEventListener('focusin',e=>{const c=pbCell(e);if(c!=null)ghost(c)});
+$('snd').onclick=()=>AU.set('fx',!AU.pref.fx);$('mus').onclick=()=>AU.set('mu',!AU.pref.mu);
+addEventListener('pointerdown',AU.unlock,!0);addEventListener('keydown',AU.unlock,!0);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled&&!b.closest('.bd')&&b.id!=='ready')AU.fx('click')},!0);
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.tab=+b.dataset.t;S.aim=null;renderBattle()});
+$('weap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;S.weap=+b.dataset.w;S.aim=null;renderBattle()});
+let armed=0,tapHint=0;
+$('bt-leave').onclick=()=>{const live=st&&st.ready&&!st.win&&myIdx()>=0;
+  if(live&&Date.now()-armed>3000){armed=Date.now();$('bt-leave').textContent='Tap again to abandon';return}
+  if(live&&S.mode==='net'){pushCove({q:1});setTimeout(()=>leaveCove(),500);return}
+  toHarbor()};
+$('ov-a').onclick=()=>{if(S.mode==='ai')return startAI();if(S.isHost)return startGame();S.dis=S.G&&S.G.id;route()};
+$('ov-b').onclick=toHarbor;
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(/^cove-[a-z0-9]{5}$/.test(h)&&h!==S.code)joinCove(h)});
+addEventListener('claude:export',e=>{if(st&&e.detail&&e.detail.setRows)e.detail.setRows('#log',st.log.map(x=>({Event:logLine(x).replace(/<[^>]+>/g,'')})))});
+
+/* ---------- boot ---------- */
+const boot=d=>{
+  if(d&&typeof d==='object'&&d.me)Object.assign(S,d);
+  const sv=ls.get('cc:me')||{};
+  S.me=S.me||ss.get('cc:id')||uid(8);ss.set('cc:id',S.me);
+  if(!S.name)S.name=String(sv.name||pick(NAMES)).slice(0,18);
+  if(!(d&&d.me))S.flag=Number.isInteger(sv.flag)?Math.abs(sv.flag)%FL.length:rint(FL.length);
+  save();seenLog=-1;
+  if(!(()=>{try{const c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){return!1}})())setTimeout(()=>['sea','sea-night','fx-splash','fx-fire0','fx-fire1','fx-smoke','isle-0','isle-1','isle-2',...SP.flatMap(n=>['','-v','-x','-x-v'].map(x=>'ship-'+n+x))].forEach(n=>{new Image().src='art/'+n+'.webp'}),400);
+  if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>JSON.parse(JSON.stringify({...S,fresh:null,aim:null})));
+  AU.sync();init3d();if(!window.claude)$('lb-note').textContent='Friends open this link, or type the code on the harbor screen. No sign-in needed.';
+  if(/[?&]test\b/.test(location.search))window.__cc={get V3(){return V3},get st(){return st},get S(){return S},onTarget};
+  refresh();
+  connectHarbor().then(()=>{if(!room&&S.mode==='net'){S.mode=null;S.G=null;route();toast('The live harbor is closed in this view.')}});
+  setInterval(tick,1000)};
+const H=window.claude&&window.claude.hot;
+H&&H.ready?H.ready(boot):boot(H&&H.data||{});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+# Cannon Cove
+
+An original Caribbean pirate naval battle for 2–4 captains. Hide your fleet among reef islands, then take turns firing cannonballs, broadsides and spyglasses at rival seas. Last hull afloat takes the treasure.
+
+- **3D sea** built with three.js: ships, islands, cannon fire, splashes, explosions, fires and sinking wrecks.
+- **Sound and music**: cannon booms, whistles, splashes, wood cracks, ocean ambience, steel‑drum jingles and a pirate soundtrack. Toggle both from the header.
+- **Online lobbies, no login**: host a cove (listed or invite‑only), share the link or 5‑letter code, and anyone can join. Practice against AI captains offline.
+- Falls back to a 2D board when WebGL isn't available. Every cell stays reachable by keyboard and screen reader.
+
+## How online play works
+
+There is no game server. Each browser connects to two free public MQTT‑over‑WebSocket brokers (EMQX and HiveMQ) at once and keeps them in sync. Lobbies and moves are shared under the `cannoncove-v1/` topic prefix, and each client replays the battle from the shared shot lists, so every client agrees on the result.
+
+Public brokers have no uptime guarantee, and anyone technical could read the traffic (including fleet positions). It's fine for casual games with friends.
+
+To use your own broker, set `window.CC_BROKERS = ['wss://your-broker:8884/mqtt']` before the main script.
+
+## Run locally
+
+Any static file server works:
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open http://localhost:8080.
+
+## Files
+
+| Path | What |
+| --- | --- |
+| `index.html` | Game, UI, rules, AI captains, networking, audio |
+| `sea3d.js` | 3D sea (three.js bundle) |
+| `models/cove.js` | Ships (modelled in Blender), islands and props: a glTF pack stored as base64 so any host serves it |
+| `sfx/`, `music/` | Sound effects and music (MP3) |
+| `art/` | 2D sprites for the no‑WebGL fallback |
+| `src/` | Source of `sea3d.js`. Rebuild with `npm install && npm run build` in `src/` |
+
+## Credits
+
+All third‑party assets are CC0 (public domain):
+
+- 3D props and island pieces: Kenney, *Pirate Kit* (kenney.nl).
+- Sound effects: OpenGameArt packs *Battle at Sea*, *Cannon Fire*, *Ocean Splash*, *Explosion Somewhere Far*, *Sea and River Wave Sounds*, *Fire Crackling*, *Coin Splash*, *Pleasing Bell*, *qubodup Impact*, wooden crack hits and seagull ambience. Kenney's *Interface Sounds*, *RPG Audio* and *Music Jingles* (steel drums).
+- Music: *Woffelsbacher Pirates* and *Port Town Loop* from OpenGameArt, plus a CC0 victory sting.
+
+Ships, the sea, the game design and all code are original to Cannon Cove.
