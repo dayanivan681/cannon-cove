@@ -236,6 +236,28 @@ function canvasTex(w, h, draw, srgb = true) {
   const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
+let WAVES = null;
+/* A tileable map of small waves: slope in r and g, height in b. Integer wave numbers make it repeat cleanly. */
+function waveTex() {
+  if (WAVES) return WAVES;
+  const S = 256, H = new Float32Array(S * S), X = new Float32Array(S * S), Y = new Float32Array(S * S);
+  let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 56; n++) {
+    const k = 3 + Math.pow(R(), 1.5) * 26, a = 1.1 + (R() - .5) * 2.4, kx = Math.round(k * Math.cos(a)), ky = Math.round(k * Math.sin(a)) || 1, ph = R() * 6.283, amp = 1 / Math.pow(Math.hypot(kx, ky), 1.45);
+    for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) {
+      const w = 6.283185 * (kx * x + ky * y) / S + ph, c = Math.cos(w) * amp;
+      H[i] += Math.sin(w) * amp; X[i] += c * kx; Y[i] += c * ky;
+    }
+  }
+  const sd = v => Math.sqrt(v.reduce((s, q) => s + q * q, 0) / v.length) * 2.4, h = sd(H), sx = sd(X), sy = sd(Y), sl = Math.max(sx, sy);
+  const data = new Uint8Array(S * S * 4), byte = q => Math.max(0, Math.min(255, Math.round(127.5 + 127.5 * q)));
+  for (let i = 0; i < S * S; i++) data.set([byte(X[i] / sl), byte(Y[i] / sl), byte(H[i] / h), 255], i * 4);
+  const t = new THREE.DataTexture(data, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return WAVES = t;
+}
+const UP = new THREE.Vector3(0, 1, 0);
+
 let TEX = null;
 function textures() {
   if (TEX) return TEX;
@@ -300,27 +322,42 @@ void main(){ vec4 w=modelMatrix*vec4(position,1.); vec2 p=w.xz; float far=smooth
   w.y+=(sin(p.x*.55+uTime*1.1)*.5+sin(p.y*.8-uTime*1.3+p.x*.25)*.35+sin((p.x+p.y)*1.5+uTime*1.9)*.15)*mix(.022,.24,far);
   vPos=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const WATER_FS = SKY_GLSL + `
-uniform sampler2D uDist, uMask; varying vec3 vPos;
-float H(vec2 p,float t){ return vn(p*1.15+vec2(t*.22,t*.1))*.55 + vn(p*2.5-vec2(t*.12,t*.3))*.3 + vn(p*5.6+vec2(-t*.4,t*.2))*.15; }
+uniform sampler2D uDist, uMask, uWaves, uRefl; uniform mat4 uMirror; uniform float uRefOn; varying vec3 vPos;
 void main(){
-  vec2 p=vPos.xz; float t=uTime, e=.07, h=H(p,t);
+  vec2 p=vPos.xz; float t=uTime;
   vec3 V=normalize(cameraPosition-vPos);
-  float range=length(cameraPosition-vPos), rough=mix(.24,.05,smoothstep(25.,90.,range));
-  vec3 N=normalize(vec3(-(H(p+vec2(e,0.),t)-h)/e*rough, 1., -(H(p+vec2(0.,e),t)-h)/e*rough));
+  float range=length(cameraPosition-vPos);
+  // one tileable wave map drifting at three sizes: swell, ripples and fine chop
+  vec3 a=texture2D(uWaves, p*.093+vec2(t*.011,t*.006)).xyz*2.-1.;
+  vec3 b=texture2D(uWaves, p.yx*.24+vec2(-t*.022,t*.017)).xyz*2.-1.;
+  vec3 c=texture2D(uWaves, p*.034+vec2(-t*.004,t*.006)).xyz*2.-1.;
+  vec2 slope=a.xy*.55+b.yx*.4+c.xy*.4;
+  float h=(a.z+b.z+c.z)/3., rough=mix(.27,.08,smoothstep(20.,90.,range));
+  vec3 N=normalize(vec3(-slope.x*rough, 1., -slope.y*rough));
   vec3 R=reflect(-V,N); R.y=abs(R.y);
-  float fr=.035+.965*pow(1.-max(dot(N,V),0.),4.);
+  float fr=.03+.97*pow(1.-max(dot(N,V),0.),4.);
   vec2 cell=p+5.; vec2 uv=clamp(cell/10.,0.,1.);
   float inb=step(0.,cell.x)*step(cell.x,10.)*step(0.,cell.y)*step(cell.y,10.);
   float d=mix(3., texture2D(uDist,uv).r*3., inb);
   float lag=smoothstep(.95,.25,d);
-  vec3 col=mix(mix(vec3(.004,.085,.15),vec3(.001,.01,.028),uNight), mix(vec3(.015,.21,.30),vec3(.004,.045,.07),uNight), clamp(h*1.7-.45,0.,1.));
+  vec3 col=mix(mix(vec3(.006,.052,.165),vec3(.001,.01,.028),uNight), mix(vec3(.015,.115,.29),vec3(.004,.045,.07),uNight), smoothstep(-.3,.45,h));
   col=mix(col, mix(vec3(.03,.36,.38),vec3(.01,.12,.14),uNight), lag*.8);
-  col=mix(col, skyColor(R), clamp(fr*1.05+.04,0.,1.)*mix(.72,1.,uNight));
+  // the sky lies on the water, with big soft clouds sliding through the ripples
+  vec3 sky=skyColor(R);
+  float cloud=smoothstep(.52,.86,fbm((p+N.xz*11.)*vec2(.075,.13)+vec2(t*.014,0.)));
+  sky=mix(sky, mix(vec3(.66,.76,.9),vec3(.07,.1,.2),uNight), cloud*.7);
+  col=mix(col, sky, clamp(fr+.13+cloud*.2,0.,1.)*mix(.85,1.,uNight));
+  // ships, islands and the fort, mirrored and broken up by the ripples
+  vec4 mp=uMirror*vec4(vPos,1.);
+  vec4 ref=texture2D(uRefl, mp.xy/mp.w+N.xz*vec2(.03,.05));
+  float kr=clamp(fr+.62,0.,.82)*uRefOn;
+  col=col*(1.-ref.a*kr)+ref.rgb*kr*.86;
   float s=max(dot(R,uSunDir),0.);
-  col+=mix(vec3(1.,.93,.78),vec3(.5,.62,.9),uNight)*(pow(s,320.)*mix(1.2,2.4,uNight)+pow(s,45.)*mix(.04,.1,uNight));
+  col+=mix(vec3(1.,.93,.78),vec3(.5,.62,.9),uNight)*(pow(s,700.)*mix(.8,2.4,uNight)+pow(s,45.)*mix(.02,.1,uNight));
   float foam=smoothstep(.42,.3,d)*smoothstep(.1,.2,d)*smoothstep(.35,.65,vn(p*7.+vec2(t*.6,-t*.4))*.6+vn(p*15.-t*.5)*.4);
-  foam+=smoothstep(.77,.9,h)*.09*(1.-inb*.5);
-  col=mix(col, mix(vec3(.93,.9,.86),vec3(.3,.4,.55),uNight), clamp(foam,0.,.85));
+  // little curls of white scattered over the open sea
+  foam+=smoothstep(.8,.92,vn(p*1.7+vec2(t*.17,-t*.09)))*smoothstep(.7,.86,vn(p*13.+slope*.9-vec2(t*.25,t*.1)))*.6*(1.-inb*.7);
+  col=mix(col, mix(vec3(.93,.95,.97),vec3(.3,.4,.55),uNight), clamp(foam,0.,.85));
   vec2 g=abs(fract(cell)-.5); float m=max(g.x,g.y);
   float lw=fwidth(cell.x)*1.3;
   col=mix(col, vec3(.55,.9,.95), (1.-smoothstep(0.,lw,.5-m))*inb*.22);
@@ -332,7 +369,7 @@ void main(){
   col=mix(col,vec3(1.,.22,.14),k.r*(.1*inner+.5*edge));
   col=mix(col,vec3(1.,.66,.14),k.b*(.34*inner+.75*edge)*(.8+.2*sin(t*3.)));
   float fog=smoothstep(30.,90.,range);
-  col=mix(col, mix(vec3(.22,.45,.62), skyColor(normalize(vec3(-V.x,.012,-V.z))), uNight), fog);
+  col=mix(col, mix(vec3(.30,.52,.76), skyColor(normalize(vec3(-V.x,.012,-V.z))), uNight), fog);
   gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -405,10 +442,15 @@ class View {
     this.cam = new THREE.PerspectiveCamera(32, 1, 0.3, 500);
     this.dist = new THREE.DataTexture(new Uint8Array(40 * 40 * 4), 40, 40); this.dist.magFilter = this.dist.minFilter = THREE.LinearFilter;
     this.mask = new THREE.DataTexture(new Uint8Array(100 * 4), 10, 10); this.mask.magFilter = this.mask.minFilter = THREE.NearestFilter;
-    const wu = this.wu = { uTime: { value: 0 }, uNight: { value: 0 }, uSunDir: { value: new THREE.Vector3(-0.42, 0.4, -0.82).normalize() }, uDist: { value: this.dist }, uMask: { value: this.mask } };
+    // the small "your sea" map goes without reflections
+    this.mirror = this.small ? null : new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    this.mcam = new THREE.PerspectiveCamera();
+    const none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true;
+    const wu = this.wu = { uTime: { value: 0 }, uNight: { value: 0 }, uSunDir: { value: new THREE.Vector3(-0.42, 0.4, -0.82).normalize() }, uDist: { value: this.dist }, uMask: { value: this.mask },
+      uWaves: { value: waveTex() }, uRefl: { value: this.mirror ? this.mirror.texture : none }, uMirror: { value: new THREE.Matrix4() }, uRefOn: { value: this.mirror ? 1 : 0 } };
     const skyMat = () => new THREE.ShaderMaterial({ uniforms: { uTime: wu.uTime, uNight: wu.uNight, uSunDir: wu.uSunDir }, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false });
     const dome = new THREE.SphereGeometry(200, 48, 24);
-    sc.add(new THREE.Mesh(dome, skyMat()));
+    this.sky = new THREE.Mesh(dome, skyMat()); sc.add(this.sky);
     this.envScene = new THREE.Scene(); this.envScene.add(new THREE.Mesh(dome, skyMat()));
     this.hemi = new THREE.HemisphereLight(0xdcebff, 0x2a6878, 1); sc.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(0xfff0da, 2.7);
@@ -420,8 +462,8 @@ class View {
     this.night = 0; this.makeEnv(); sc.environmentIntensity = 0.8;
     this.water = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 180, 180).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: wu, vertexShader: WATER_VS, fragmentShader: WATER_FS }));
     this.water.frustumCulled = false; sc.add(this.water);
-    const shp = new THREE.Mesh(new THREE.PlaneGeometry(22, 14).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false }));
-    shp.position.y = 0.03; shp.receiveShadow = true; shp.renderOrder = 1; sc.add(shp);
+    const shp = new THREE.Mesh(new THREE.PlaneGeometry(22, 14).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.14, depthWrite: false }));
+    shp.position.y = 0.03; shp.receiveShadow = true; shp.renderOrder = 1; sc.add(shp); this.shadows = shp;
     const T = textures();
     this.buoys();
     if (!this.small) { const f = LIB.fort.clone(true); f.position.set(-7.3, 0, -6.6); f.rotation.y = .42; f.scale.setScalar(.92); sc.add(f); }
@@ -532,6 +574,7 @@ class View {
   resize() {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
     this.renderer.setSize(w, h, false); this.cam.aspect = w / h;
+    if (this.mirror) { const k = Math.min(this.renderer.getPixelRatio() * .6, 1100 / w); this.mirror.setSize(Math.max(4, Math.round(w * k)), Math.max(4, Math.round(h * k))); }
     this.fit(); this.addP.mat.uniforms.uScale.value = this.smkP.mat.uniforms.uScale.value = h * this.renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov) / 2));
   }
   place(look, dist, tilt, yaw) {
@@ -802,6 +845,28 @@ class View {
     setTimeout(() => el.remove(), 1500);
   }
   pin(L) { const v = L.p.clone().project(this.cam); L.el.style.left = ((v.x + 1) / 2 * 100) + '%'; L.el.style.top = ((1 - v.y) / 2 * 100) + '%'; }
+  /* what the sea mirrors: the same view from under the water, with everything below the surface cut away */
+  reflect() {
+    const r = this.renderer, cam = this.cam, m = this.mcam;
+    cam.updateMatrixWorld();
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion); dir.y = -dir.y;
+    m.up.set(0, 1, 0).applyQuaternion(cam.quaternion); m.up.y = -m.up.y;
+    m.position.set(cam.position.x, -cam.position.y, cam.position.z); m.lookAt(dir.add(m.position)); m.updateMatrixWorld();
+    m.projectionMatrix.copy(cam.projectionMatrix);
+    this.wu.uMirror.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
+    // tilt the near plane onto the water (oblique clipping)
+    const pl = new THREE.Plane(UP, 0).applyMatrix4(m.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements;
+    const q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+    c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1 - .002; e[14] = c.w;
+    m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
+    const hide = [this.water, this.shadows, this.sky, this.reticle].filter(o => o.visible);
+    hide.forEach(o => o.visible = false);
+    const pts = [this.addP, this.smkP].map(p => p.mat.uniforms.uScale), was = pts[0].value, shrink = this.mirror.height / r.domElement.height;
+    pts.forEach(u => u.value = was * shrink);
+    r.shadowMap.autoUpdate = false; r.setClearColor(0x000000, 0); r.setRenderTarget(this.mirror); r.clear(); r.render(this.scene, m);
+    r.setRenderTarget(null); r.setClearColor(0x000000, 1); r.shadowMap.autoUpdate = true;
+    hide.forEach(o => o.visible = true); pts.forEach(u => u.value = was);
+  }
   /* --------- loop */
   loop(now) {
     this.raf = requestAnimationFrame(this.loop);
@@ -871,12 +936,13 @@ class View {
     this.rise(dt);
     if (this.labels.length) { this.cam.updateMatrixWorld(); this.labels = this.labels.filter(l => l.el.isConnected); this.labels.forEach(l => this.pin(l)); }
     if (!this.visible) return;
+    if (this.mirror && this.wu.uRefOn.value) this.reflect();
     this.renderer.render(this.scene, this.cam);
     this.perf = (this.perf || 0) * 0.97 + dt * 0.03; this.pf = (this.pf || 0) + 1;
     if (this.pf > 90 && this.perf > 0.04) { this.pf = 0; this.perf = 0.02; const r = this.renderer, pr = r.getPixelRatio();
-      if (pr > 1.01) { r.setPixelRatio(Math.max(1, pr * 0.7)); this.resize(); } else if (r.shadowMap.enabled) { r.shadowMap.enabled = false; this.scene.traverse(m => { if (m.material) m.material.needsUpdate = true; }); } }
+      if (pr > 1.01) { r.setPixelRatio(Math.max(1, pr * 0.7)); this.resize(); } else if (r.shadowMap.enabled) { r.shadowMap.enabled = false; this.scene.traverse(m => { if (m.material) m.material.needsUpdate = true; }); } else this.wu.uRefOn.value = 0; }
   }
-  dispose() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); this.renderer.dispose(); this.renderer.domElement.remove(); this.fx.remove(); }
+  dispose() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); if (this.mirror) this.mirror.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); this.fx.remove(); }
 }
 
 function supported() { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } }
