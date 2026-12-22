@@ -1,0 +1,37 @@
+partdown 2
+part "Espuma" {
+  material "PLA"
+  color "#f3f7f9"
+  made by print(walls: 3, infill: 15)
+  or made by print(process: "SLA"), material "Resin" (density: 0.00118 g/mm3)
+  or made by print(process: "SLS"), material "PA12"
+
+  // Una onda, y una ola de cresta afilada; se repiten justo en cada borde de la losa
+  let wave = formula(u, v, k, m, p, is: sin(2.25 deg * (k * u + m * v) + p * 1 deg))
+  let crest = formula(u, v, k, m, p, is: 1 - sqrt(0.6 - 0.5 * cos(2.25 deg * (k * u + m * v) + p * 1 deg)))
+  // Corrientes que doblan las olas
+  let cx = formula(is: x + 3.8 * wave(x, y, 1, 2, 40))
+  let cy = formula(is: y + 3.6 * wave(x, y, 2, -1, 200))
+  // Mar de fondo, olas cruzadas y rizos finos: la altura del agua
+  let swell = formula(u, v, is: 3.2 * crest(u, v, 2, 5, 40) + 2.3 * crest(u, v, -2, 6, 260) + 1.7 * crest(u, v, 5, 5, 150))
+  let chop = formula(u, v, is: 1.3 * crest(u, v, 5, 10, 30) + 1 * crest(u, v, -6, 9, 190) + 0.8 * crest(u, v, 11, 7, 80))
+  let ripples = formula(is: 0.5 * wave(x, y, 1, 9, 300) + 0.2 * wave(x, y, 9, 15, 10) + 0.17 * wave(x, y, -8, 17, 170) + 0.13 * wave(x, y, 17, 12, 250))
+  let sea = formula(is: 9 + swell(cx(), cy()) + chop(cx(), cy()) + ripples())
+  // Los rizos de espuma siguen el borde de unas manchas
+  let spots = formula(is: wave(x, y, 11, 4, 20) + wave(x, y, -6, 11, 140) + wave(x, y, 5, -12, 250) + 0.7 * wave(x, y, 15, 9, 330))
+  let tilt = formula(k, m, p, is: cos(2.25 deg * (k * x + m * y) + p * 1 deg))
+  let toward = formula(a, b, is: (0.432 * a + 0.157 * b) * tilt(11, 4, 20) + (0.432 * b - 0.236 * a) * tilt(-6, 11, 140) + (0.196 * a - 0.471 * b) * tilt(5, -12, 250) + (0.412 * a + 0.247 * b) * tilt(15, 9, 330))
+  let steep = formula(is: 1.05 * max(abs(toward(1, 0)), max(abs(toward(0.5, 0.866)), abs(toward(-0.5, 0.866)))))
+  // Cada rizo queda abierto por un lado, y solo aparecen aquí y allá
+  let turn = formula(is: 200 deg * wave(x, y, 1, 2, 0) + 170 deg * wave(x, y, -2, 1, 90))
+  let ahead = formula(is: toward(1, 0) * cos(turn()) + toward(0, 1) * sin(turn()))
+  let calm = formula(is: wave(x, y, 3, 4, 30) + wave(x, y, -5, 2, 190) + 0.8 * wave(x, y, 6, -5, 280))
+  let curl = formula(is: min(1, max(0, 2.2 * calm() - 0.6)) * max(0, 0.55 * steep() + 0.75 * ahead()) - abs(spots() - 1.5))
+
+  // Placa blanca de 160 x 160, con el alto de la ola más grande
+  sketch losa_plan on xy { borde = rect(160, 160, center: [80, 80]) }
+  losa = extrude(losa_plan, 18)
+  // Deja una placa de 3 mm y los rizos, que asoman 0.7 mm sobre el agua
+  rizos = cut(where: [max(z - 0.7 - sea(), min(z - 3, 0.12 - curl())) > 0], detail: 0.6)
+  frame apoyo = place(origin: [80, 80, 3], z: [0, 0, 1], x: [1, 0, 0])
+}

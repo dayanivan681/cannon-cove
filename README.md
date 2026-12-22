@@ -2,7 +2,7 @@
 
 An original Caribbean pirate naval battle for 2–4 captains. Hide your fleet among reef islands, then take turns firing cannonballs, broadsides and spyglasses at rival seas. Last hull afloat takes the treasure.
 
-- **3D sea** built with three.js: ships, islands, cannon fire, splashes, explosions, fires and sinking wrecks.
+- **3D sea** built with three.js, its waves and foam sculpted in 3D Builds, with live reflections: ships, islands, cannon fire, splashes, explosions, fires and sinking wrecks.
 - **Sound and music**: cannon booms, whistles, splashes, wood cracks, ocean ambience, steel‑drum jingles and an original orchestral soundtrack. Toggle both from the header.
 - **Online lobbies, no login**: host a cove (listed or invite‑only), share the link or 5‑letter code, and anyone can join. Practice against AI captains offline.
 - Falls back to a 2D board when WebGL isn't available. Every cell stays reachable by keyboard and screen reader.
@@ -34,7 +34,7 @@ Then open http://localhost:8080.
 | `models/` | Blender ships and rowboat (`fleet.js`, `rowboat.js`), kraken and fort (`extras.js`), islands and props (`cove.js`): glTF packs stored as base64 so any host serves them |
 | `sfx/`, `music/` | Sound effects and music (MP3) |
 | `video/` | Home-page animation, rendered in Blender |
-| `tools/` | Blender scripts that build the boats (`boats.py`), export the game models (`gameships.py`) and make the kraken, fort and chest (`extras.py`). `music/` holds the score: `samples.py` and `choir.py` index the instruments, `score.py` plays and mixes it |
+| `tools/` | Blender scripts that build the boats (`boats.py`), export the game models (`gameships.py`) and make the kraken, fort and chest (`extras.py`). `sea/` holds the sea tile as 3D Builds parts and bakes it into `art/sea-*.webp`. `music/` holds the score: `samples.py` and `choir.py` index the instruments, `score.py` plays and mixes it |
 | `art/` | 2D sprites for the no‑WebGL fallback |
 | `src/` | Source of `sea3d.js`. Rebuild with `npm install && npm run build` in `src/` |
 

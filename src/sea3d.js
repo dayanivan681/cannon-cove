@@ -39,8 +39,9 @@ function writhe(mat) {
 function load(base) {
   if (LOADING) return LOADING;
   const gl = new GLTFLoader(), parse = b => new Promise((res, rej) => gl.parse(b, '', res, rej));
+  const tiles = Promise.all([seaTile(base, 'relief'), seaTile(base, 'foam')]);
   LOADING = Promise.all([unpack(base, 'models/cove.js', '__coveGLB'), unpack(base, 'models/rowboat.js', '__rowGLB'), unpack(base, 'models/extras.js', '__extrasGLB'), unpack(base, 'models/builds.js', '__buildsBIN')])
-    .then(bins => { const built = bins.pop(); return Promise.all(bins.map(parse)).then(glbs => [...glbs, built]); }).then(([cove, row, extras, built]) => {
+    .then(bins => tiles.then(() => bins)).then(bins => { const built = bins.pop(); return Promise.all(bins.map(parse)).then(glbs => [...glbs, built]); }).then(([cove, row, extras, built]) => {
       LIB = {};
       for (const n of ['tentacle', 'head', 'fort']) {
         LIB[n] = extras.scene.getObjectByName(n);
@@ -236,26 +237,11 @@ function canvasTex(w, h, draw, srgb = true) {
   const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-let WAVES = null;
-/* A tileable map of small waves: slope in r and g, height in b. Integer wave numbers make it repeat cleanly. */
-function waveTex() {
-  if (WAVES) return WAVES;
-  const S = 256, H = new Float32Array(S * S), X = new Float32Array(S * S), Y = new Float32Array(S * S);
-  let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let n = 0; n < 56; n++) {
-    const k = 3 + Math.pow(R(), 1.5) * 26, a = 1.1 + (R() - .5) * 2.4, kx = Math.round(k * Math.cos(a)), ky = Math.round(k * Math.sin(a)) || 1, ph = R() * 6.283, amp = 1 / Math.pow(Math.hypot(kx, ky), 1.45);
-    for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) {
-      const w = 6.283185 * (kx * x + ky * y) / S + ph, c = Math.cos(w) * amp;
-      H[i] += Math.sin(w) * amp; X[i] += c * kx; Y[i] += c * ky;
-    }
-  }
-  const sd = v => Math.sqrt(v.reduce((s, q) => s + q * q, 0) / v.length) * 2.4, h = sd(H), sx = sd(X), sy = sd(Y), sl = Math.max(sx, sy);
-  const data = new Uint8Array(S * S * 4), byte = q => Math.max(0, Math.min(255, Math.round(127.5 + 127.5 * q)));
-  for (let i = 0; i < S * S; i++) data.set([byte(X[i] / sl), byte(Y[i] / sl), byte(H[i] / h), 255], i * 4);
-  const t = new THREE.DataTexture(data, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  return WAVES = t;
-}
+/* the sea tile, sculpted in 3D Builds and baked to pictures: slopes and height of the waves, and the curls of foam */
+const TILE = {};
+const seaTile = (base, name) => new Promise(ok => new THREE.TextureLoader().load(base + 'art/sea-' + name + '.webp', t => {
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; TILE[name] = t; ok();
+}, undefined, () => { TILE[name] = new THREE.DataTexture(new Uint8Array(name === 'foam' ? [0, 0, 0, 255] : [128, 128, 128, 255]), 1, 1); TILE[name].needsUpdate = true; ok(); }));
 const UP = new THREE.Vector3(0, 1, 0);
 
 let TEX = null;
@@ -294,12 +280,15 @@ uniform float uTime, uNight; uniform vec3 uSunDir;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.13+vec2(7.1,3.7); a*=.5; } return s; }
-vec3 skyColor(vec3 d){
+vec3 skyBase(vec3 d){
   float y=max(d.y,0.);
   vec3 hor=mix(vec3(.70,.80,.86), vec3(.07,.11,.24), uNight);
   vec3 mid=mix(vec3(.38,.60,.84), vec3(.028,.055,.15), uNight);
   vec3 top=mix(vec3(.12,.32,.68), vec3(.004,.009,.04), uNight);
-  vec3 c=mix(hor,mid,smoothstep(0.,.14,y)); c=mix(c,top,smoothstep(.1,.6,y));
+  return mix(mix(hor,mid,smoothstep(0.,.14,y)),top,smoothstep(.1,.6,y));
+}
+vec3 skyColor(vec3 d){
+  float y=max(d.y,0.); vec3 c=skyBase(d);
   float s=max(dot(d,uSunDir),0.);
   c+=mix(vec3(1.,.92,.74), vec3(.45,.55,.85), uNight)*(pow(s,900.)*7.+pow(s,40.)*.3+pow(s,5.)*.08);
   float cl=smoothstep(.5,.86,fbm(d.xz/(y+.14)*1.5+vec2(uTime*.006,0.)))*smoothstep(.015,.14,y);
@@ -317,22 +306,22 @@ const SKY_FS = SKY_GLSL + `varying vec3 vDir; void main(){ vec3 d=normalize(vDir
   #include <colorspace_fragment>
 }`;
 const WATER_VS = `
-uniform float uTime; varying vec3 vPos;
-void main(){ vec4 w=modelMatrix*vec4(position,1.); vec2 p=w.xz; float far=smoothstep(7.,17.,length(p));
-  w.y+=(sin(p.x*.55+uTime*1.1)*.5+sin(p.y*.8-uTime*1.3+p.x*.25)*.35+sin((p.x+p.y)*1.5+uTime*1.9)*.15)*mix(.022,.24,far);
+uniform float uTime; uniform sampler2D uWaves; varying vec3 vPos;
+void main(){ vec4 w=modelMatrix*vec4(position,1.); vec2 p=w.xz; float far=smoothstep(6.,16.,length(p));
+  w.y+=(texture2D(uWaves,p*.085+vec2(uTime*.012,uTime*.007)).z-.5)*mix(.05,.2,far)+sin(p.x*.4+uTime*.9+p.y*.2)*mix(.012,.12,far);
   vPos=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const WATER_FS = SKY_GLSL + `
-uniform sampler2D uDist, uMask, uWaves, uRefl; uniform mat4 uMirror; uniform float uRefOn; varying vec3 vPos;
+uniform sampler2D uDist, uMask, uWaves, uFoam, uRefl; uniform mat4 uMirror; uniform float uRefOn; varying vec3 vPos;
 void main(){
   vec2 p=vPos.xz; float t=uTime;
   vec3 V=normalize(cameraPosition-vPos);
   float range=length(cameraPosition-vPos);
-  // one tileable wave map drifting at three sizes: swell, ripples and fine chop
-  vec3 a=texture2D(uWaves, p*.093+vec2(t*.011,t*.006)).xyz*2.-1.;
-  vec3 b=texture2D(uWaves, p.yx*.24+vec2(-t*.022,t*.017)).xyz*2.-1.;
-  vec3 c=texture2D(uWaves, p*.034+vec2(-t*.004,t*.006)).xyz*2.-1.;
-  vec2 slope=a.xy*.55+b.yx*.4+c.xy*.4;
-  float h=(a.z+b.z+c.z)/3., rough=mix(.27,.08,smoothstep(20.,90.,range));
+  // the sculpted waves laid down three times: each at its own size and heading, each drifting its own way
+  vec3 a=texture2D(uWaves, p*.085+vec2(t*.012,t*.007)).xyz*2.-1.;
+  vec3 b=texture2D(uWaves, vec2(p.y*.42,-p.x*.2)+vec2(-t*.03,t*.014)).xyz*2.-1.;
+  vec3 c=texture2D(uWaves, vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8)*.034+vec2(-t*.004,t*.006)).xyz*2.-1.;
+  vec2 broad=a.xy*.6+vec2(c.x*.8+c.y*.6,c.y*.8-c.x*.6)*.5, fine=vec2(-b.y*.5,b.x), slope=broad*.75+fine*.6;
+  float h=(a.z+b.z*.5+c.z)/2.5, rough=mix(.17,.06,smoothstep(18.,80.,range));
   vec3 N=normalize(vec3(-slope.x*rough, 1., -slope.y*rough));
   vec3 R=reflect(-V,N); R.y=abs(R.y);
   float fr=.03+.97*pow(1.-max(dot(N,V),0.),4.);
@@ -340,24 +329,30 @@ void main(){
   float inb=step(0.,cell.x)*step(cell.x,10.)*step(0.,cell.y)*step(cell.y,10.);
   float d=mix(3., texture2D(uDist,uv).r*3., inb);
   float lag=smoothstep(.95,.25,d);
-  vec3 col=mix(mix(vec3(.006,.052,.165),vec3(.001,.01,.028),uNight), mix(vec3(.015,.115,.29),vec3(.004,.045,.07),uNight), smoothstep(-.3,.45,h));
+  vec3 col=mix(mix(vec3(.033,.088,.153),vec3(.001,.01,.028),uNight), mix(vec3(.060,.138,.215),vec3(.004,.045,.07),uNight), smoothstep(-.6,.6,h));
+  col*=1.+clamp(dot(slope,-uSunDir.xz),-1.,1.)*.3;   // the side of each wave that faces the sun is lighter
   col=mix(col, mix(vec3(.03,.36,.38),vec3(.01,.12,.14),uNight), lag*.8);
   // the sky lies on the water, with big soft clouds sliding through the ripples
-  vec3 sky=skyColor(R);
-  float cloud=smoothstep(.52,.86,fbm((p+N.xz*11.)*vec2(.075,.13)+vec2(t*.014,0.)));
-  sky=mix(sky, mix(vec3(.66,.76,.9),vec3(.07,.1,.2),uNight), cloud*.7);
-  col=mix(col, sky, clamp(fr+.13+cloud*.2,0.,1.)*mix(.85,1.,uNight));
-  // ships, islands and the fort, mirrored and broken up by the ripples
+  vec3 sky=skyBase(R)*mix(vec3(.74,.80,.88),vec3(1.),uNight);
+  vec2 q=(p+N.xz*11.)*vec2(.085,.15)+vec2(t*.014,0.);
+  float cloud=smoothstep(.48,.84,vn(q)*.64+vn(q*2.13+vec2(7.1,3.7))*.36);
+  sky=mix(sky, mix(vec3(.44,.55,.69),vec3(.07,.1,.2),uNight), cloud*.6);
+  col=mix(col, sky, clamp(fr*.8+.07+cloud*.26,0.,.8));
+  // ships, islands and the fort, mirrored: the broad waves bend the picture, as glass would
   vec4 mp=uMirror*vec4(vPos,1.);
-  vec4 ref=texture2D(uRefl, mp.xy/mp.w+N.xz*vec2(.03,.05));
-  float kr=clamp(fr+mix(.66,.3,smoothstep(.55,.9,V.y)),0.,.84)*uRefOn;
-  col=col*(1.-ref.a*kr)+ref.rgb*kr*.92;
+  vec4 ref=texture2D(uRefl, mp.xy/mp.w+(broad+fine*.45)*vec2(.5,.62)/range);
+  float kr=clamp(fr+mix(.62,.3,smoothstep(.55,.9,V.y)),0.,.84)*uRefOn;
+  col=col*(1.-ref.a*kr)+ref.rgb*mix(vec3(.64,.72,.76),vec3(.9),uNight)*kr;
   float s=max(dot(R,uSunDir),0.);
-  col+=mix(vec3(1.,.93,.78),vec3(.5,.62,.9),uNight)*(pow(s,700.)*mix(.8,2.4,uNight)+pow(s,45.)*mix(.02,.1,uNight));
-  float foam=smoothstep(.42,.3,d)*smoothstep(.1,.2,d)*smoothstep(.35,.65,vn(p*7.+vec2(t*.6,-t*.4))*.6+vn(p*15.-t*.5)*.4);
-  // little curls of white scattered over the open sea
-  foam+=smoothstep(.8,.92,vn(p*1.7+vec2(t*.17,-t*.09)))*smoothstep(.7,.86,vn(p*13.+slope*.9-vec2(t*.25,t*.1)))*.6*(1.-inb*.7);
-  col=mix(col, mix(vec3(.93,.95,.97),vec3(.3,.4,.55),uNight), clamp(foam,0.,.85));
+  col+=mix(vec3(1.,.96,.9),vec3(.5,.62,.9),uNight)*(pow(s,900.)*mix(.35,2.4,uNight)+pow(s,60.)*mix(.006,.1,uNight));
+  float foam=0.;
+  if(d<.42) foam=smoothstep(.42,.3,d)*smoothstep(.1,.2,d)*smoothstep(.35,.65,vn(p*7.+vec2(t*.6,-t*.4))*.6+vn(p*15.-t*.5)*.4);   // surf round the islands
+  // sculpted curls of foam, which come and go as the swell passes under them
+  vec2 ride=slope*.012;
+  float curls=texture2D(uFoam, p*.25+vec2(t*.009,-t*.005)+ride).r*smoothstep(.05,.6,c.z+a.z*.3)
+    +texture2D(uFoam, vec2(-p.y,p.x)*.4+vec2(-t*.013,t*.008)+ride).r*smoothstep(.1,.65,a.z*.3-c.z)*.7;
+  foam+=curls*sqrt(curls)*smoothstep(-.6,.5,b.z)*mix(.8,.35,smoothstep(13.,30.,range))*(1.-inb*.35);
+  col=mix(col, mix(vec3(.9,.93,.95),vec3(.3,.4,.55),uNight), clamp(foam,0.,.85));
   vec2 g=abs(fract(cell)-.5); float m=max(g.x,g.y);
   float lw=fwidth(cell.x)*1.3;
   col=mix(col, vec3(.55,.9,.95), (1.-smoothstep(0.,lw,.5-m))*inb*.22);
@@ -369,7 +364,8 @@ void main(){
   col=mix(col,vec3(1.,.22,.14),k.r*(.1*inner+.5*edge));
   col=mix(col,vec3(1.,.66,.14),k.b*(.34*inner+.75*edge)*(.8+.2*sin(t*3.)));
   float fog=smoothstep(30.,90.,range);
-  col=mix(col, mix(vec3(.30,.52,.76), skyColor(normalize(vec3(-V.x,.012,-V.z))), uNight), fog);
+  vec3 far=normalize(vec3(-V.x,.012,-V.z)); s=max(dot(far,uSunDir),0.);
+  col=mix(col, mix(vec3(.30,.52,.76), skyBase(far)+vec3(.45,.55,.85)*(pow(s,40.)*.3+pow(s,5.)*.08), uNight), fog);
   gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -447,7 +443,7 @@ class View {
     this.mcam = new THREE.PerspectiveCamera();
     const none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true;
     const wu = this.wu = { uTime: { value: 0 }, uNight: { value: 0 }, uSunDir: { value: new THREE.Vector3(-0.42, 0.4, -0.82).normalize() }, uDist: { value: this.dist }, uMask: { value: this.mask },
-      uWaves: { value: waveTex() }, uRefl: { value: this.mirror ? this.mirror.texture : none }, uMirror: { value: new THREE.Matrix4() }, uRefOn: { value: this.mirror ? 1 : 0 } };
+      uWaves: { value: TILE.relief }, uFoam: { value: TILE.foam }, uRefl: { value: this.mirror ? this.mirror.texture : none }, uMirror: { value: new THREE.Matrix4() }, uRefOn: { value: this.mirror ? 1 : 0 } };
     const skyMat = () => new THREE.ShaderMaterial({ uniforms: { uTime: wu.uTime, uNight: wu.uNight, uSunDir: wu.uSunDir }, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false });
     const dome = new THREE.SphereGeometry(200, 48, 24);
     this.sky = new THREE.Mesh(dome, skyMat()); sc.add(this.sky);
@@ -460,7 +456,9 @@ class View {
     const rim = this.rim = new THREE.DirectionalLight(0xbfd6ff, 0.8); rim.position.set(-4, 2.5, -9); sc.add(rim);
     this.flash = new THREE.PointLight(0xffa040, 0, 7, 1.4); sc.add(this.flash);
     this.night = 0; this.makeEnv(); sc.environmentIntensity = 0.8;
-    this.water = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 180, 180).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: wu, vertexShader: WATER_VS, fragmentShader: WATER_FS }));
+    const sheet = new THREE.PlaneGeometry(2, 2, 200, 200).rotateX(-Math.PI / 2), at = sheet.attributes.position;   // fine near the board, coarse towards the horizon
+    for (let i = 0; i < at.count; i++) for (const k of ['X', 'Z']) { const u = at['get' + k](i); at['set' + k](i, 14 * u + 116 * u ** 5); }
+    this.water = new THREE.Mesh(sheet, new THREE.ShaderMaterial({ uniforms: wu, vertexShader: WATER_VS, fragmentShader: WATER_FS }));
     this.water.frustumCulled = false; sc.add(this.water);
     const shp = new THREE.Mesh(new THREE.PlaneGeometry(22, 14).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.14, depthWrite: false }));
     shp.position.y = 0.03; shp.receiveShadow = true; shp.renderOrder = 1; sc.add(shp); this.shadows = shp;
