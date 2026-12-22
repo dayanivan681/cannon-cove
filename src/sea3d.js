@@ -39,8 +39,8 @@ function writhe(mat) {
 function load(base) {
   if (LOADING) return LOADING;
   const gl = new GLTFLoader(), parse = b => new Promise((res, rej) => gl.parse(b, '', res, rej));
-  LOADING = Promise.all([unpack(base, 'models/cove.js', '__coveGLB'), unpack(base, 'models/fleet.js', '__fleetGLB'), unpack(base, 'models/rowboat.js', '__rowGLB'), unpack(base, 'models/extras.js', '__extrasGLB'), unpack(base, 'models/builds.js', '__buildsBIN')])
-    .then(bins => { const built = bins.pop(); return Promise.all(bins.map(parse)).then(glbs => [...glbs, built]); }).then(([cove, fleet, row, extras, built]) => {
+  LOADING = Promise.all([unpack(base, 'models/cove.js', '__coveGLB'), unpack(base, 'models/rowboat.js', '__rowGLB'), unpack(base, 'models/extras.js', '__extrasGLB'), unpack(base, 'models/builds.js', '__buildsBIN')])
+    .then(bins => { const built = bins.pop(); return Promise.all(bins.map(parse)).then(glbs => [...glbs, built]); }).then(([cove, row, extras, built]) => {
       LIB = {};
       for (const n of ['tentacle', 'head', 'fort']) {
         LIB[n] = extras.scene.getObjectByName(n);
@@ -56,11 +56,9 @@ function load(base) {
         wrap.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.material.envMapIntensity = .5; } });
         LIB[n] = wrap;
       }
-      fleet.scene.updateMatrixWorld(true);
-      KINDS.forEach((k, i) => { if (i > 1) LIB[k] = buildShip(fleet.scene.getObjectByName(k), LEN[i]); });
-      // the two biggest ships of the fleet are the ones designed in 3D Builds: Cuervo Negro (5) and Claude (4)
+      // the whole fleet was designed in 3D Builds: Cuervo Negro, Claude, Sirena, Gaviota and Colibri
       const B = readBuilds(built);
-      LIB.galleon = buildBuilt(B, 'cuervo', LEN[0]); LIB.frigate = buildBuilt(B, 'claude', LEN[1]);
+      ['cuervo', 'claude', 'sirena', 'gaviota', 'colibri'].forEach((n, i) => { LIB[KINDS[i]] = buildBuilt(B, n, LEN[i]); });
       row.scene.traverse(m => { if (m.isMesh) { m.material = shipMat(m.material.name); m.castShadow = true; } });
       LIB.rowboat = { scene: row.scene, clips: row.animations };
       return LIB;
@@ -68,32 +66,6 @@ function load(base) {
   return LOADING;
 }
 const model = n => LIB && LIB[n] ? LIB[n].clone(true) : new THREE.Group();
-
-function toFloat(g) {
-  const out = new THREE.BufferGeometry(); if (g.index) out.setIndex(g.index.clone());
-  for (const name of ['position', 'normal', 'uv']) {
-    const a = g.getAttribute(name); if (!a) continue;
-    const f = new Float32Array(a.count * a.itemSize);
-    for (let i = 0; i < a.count; i++) { f[i * a.itemSize] = a.getX(i); f[i * a.itemSize + 1] = a.getY(i); if (a.itemSize > 2) f[i * a.itemSize + 2] = a.getZ(i); }
-    out.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize));
-  }
-  return out;
-}
-/* Fit a Blender ship to L cells: bow toward +x, waterline at y=0. */
-function buildShip(node, L) {
-  const inv = node.matrixWorld.clone().invert(), parts = [], muzzles = [], box = new THREE.Box3();
-  node.traverse(o => {
-    if (o.isMesh) { const g = toFloat(o.geometry); g.applyMatrix4(inv.clone().multiply(o.matrixWorld)); g.computeBoundingBox(); box.union(g.boundingBox); parts.push([g, o.material.name]); }
-    else if (/muzzle/.test(o.name)) muzzles.push(o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv));
-  });
-  const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
-  const sx = (L - 0.06) / size.x, sz = Math.min(sx, 1.2 / size.z), sy = sx * 0.82;
-  const fit = new THREE.Matrix4().makeScale(sx, sy, sz).multiply(new THREE.Matrix4().makeTranslation(-mid.x, 0, 0));
-  const grp = new THREE.Group();
-  for (const [g, name] of parts) { g.applyMatrix4(fit); const m = new THREE.Mesh(g, shipMat(name)); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
-  grp.userData.muzzles = muzzles.map(p => p.applyMatrix4(fit));
-  return grp;
-}
 
 /* ---------------------------------------------------------------- the 3D Builds ships (mm, bow +x, z up) */
 function readBuilds(buf) {
@@ -108,20 +80,35 @@ function paint(hex) {
   m.name = name; return MAT[name] = m;
 }
 function clothMat(cloth, rose) {
-  const black = cloth !== '#f0e3c0';
-  if (!black && !rose) return shipMat('canvas');
-  const name = black ? 'b3d_blacksail' : 'b3d_rose'; if (MAT[name]) return MAT[name];
+  const black = cloth === '#3b3d46', cream = cloth === '#f0e3c0' || cloth === '#ece3c8';
+  if (cream && !rose) return shipMat('canvas');
+  const name = black ? 'b3d_blacksail' : rose ? 'b3d_rose' : 'b3d_sail' + cloth; if (MAT[name]) return MAT[name];
   const T = shipTextures(); let m;
   if (black) { m = new THREE.MeshStandardMaterial({ map: T.patched, color: new THREE.Color('#42454f'), side: THREE.DoubleSide, roughness: .86 }); billow(m, false); }
   else {
-    const map = canvasTex(512, 512, g => {
-      g.drawImage(T.canvas.image, 0, 0); g.translate(256, 246); g.scale(512 / 98, 512 / 54); g.fillStyle = '#b8271c'; g.beginPath();
-      for (let i = 0; i < 16; i++) { const r = [15, 3.6, 9, 3.6][i % 4], a = Math.PI / 2 + i * Math.PI / 8; g.lineTo(r * Math.cos(a), -r * Math.sin(a)); }
-      g.fill();
-    });
-    map.flipY = false;
-    const base = shipMat('canvas'); m = base.clone(); m.map = m.emissiveMap = map; m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey;
+    const base = shipMat('canvas'); m = base.clone(); m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey;
+    if (rose) {
+      const map = canvasTex(512, 512, g => {
+        g.drawImage(T.canvas.image, 0, 0); g.translate(256, 246); g.scale(512 / 98, 512 / 54); g.fillStyle = '#b8271c'; g.beginPath();
+        for (let i = 0; i < 16; i++) { const r = [15, 3.6, 9, 3.6][i % 4], a = Math.PI / 2 + i * Math.PI / 8; g.lineTo(r * Math.cos(a), -r * Math.sin(a)); }
+        g.fill();
+      });
+      map.flipY = false; m.map = m.emissiveMap = map;
+    } else { m.color.set(cloth); m.emissive.set(cloth); m.emissiveIntensity = .1; }
   }
+  m.name = name; return MAT[name] = m;
+}
+/* a ship's own flag: a color, maybe an emblem */
+function flagMat({ color, emblem, ink }) {
+  const name = 'b3d_flag' + color; if (MAT[name]) return MAT[name];
+  const map = canvasTex(256, 128, g => {
+    g.fillStyle = color; g.fillRect(0, 0, 256, 128); g.fillStyle = ink; g.translate(108, 64); g.beginPath();
+    if (emblem === 'star') for (let i = 0; i < 10; i++) { const r = i % 2 ? 19 : 46, a = i * Math.PI / 5; g.lineTo(r * Math.sin(a), -r * Math.cos(a)); }
+    if (emblem === 'gull') for (const [x, y] of [[-70, 4], [-34, -30], [0, -4], [34, -30], [70, 4], [34, -10], [0, 22], [-34, -10]]) g.lineTo(x, y);
+    g.fill();
+  });
+  map.flipY = false;
+  const m = billow(new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: .8 }), true);
   m.name = name; return MAT[name] = m;
 }
 function grid(nu, nv, at) {
@@ -153,9 +140,9 @@ function buildBuilt(B, name, L) {
     g.setIndex(new THREE.BufferAttribute(B.arr(m.w ? Uint32Array : Uint16Array, m.i, m.ni), 1));
     add(toCreasedNormals(g, .6), paint(m.c));
   }
-  for (const s of S.sails) add(sailGeometry(s.curves), clothMat(S.cloth, s.rose));
-  const { x, z, notch } = S.flag;
-  add(grid(14, 8, (u, v) => [[x[0] + u * (x[1] - x[0] - notch * (1 - Math.abs(2 * v - 1))), 0, z[0] + v * (z[1] - z[0])], [u, 1 - v]]), shipMat('jolly_roger'));
+  for (const s of S.sails) add(sailGeometry(s.curves), clothMat(s.c || S.cloth, s.rose));
+  const { x, z, notch, point, color } = S.flag, cut = v => point ? Math.abs(2 * v - 1) * (x[1] - x[0]) : notch * (1 - Math.abs(2 * v - 1));
+  add(grid(14, 8, (u, v) => [[x[0] + u * (x[1] - x[0] - cut(v)), 0, z[0] + v * (z[1] - z[0])], [u, 1 - v]]), color ? flagMat(S.flag) : shipMat('jolly_roger'));
   grp.userData.muzzles = S.muzzles.map(p => new THREE.Vector3(...p).applyMatrix4(fit));
   return grp;
 }

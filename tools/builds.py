@@ -1,4 +1,4 @@
-"""Packs the two 3D Builds ships ("Claude" and "Cuervo Negro") into models/builds.js for the game.
+"""Packs the 3D Builds ships (Cuervo Negro, Claude, Sirena, Gaviota, Colibri) into models/builds.js for the game.
 
 usage: builds.py OUT.js  NAME=export_dir,build_log,parts_dir ...
 export_dir holds the design without sails, flag and stand (its preview.mesh.txt carries the colors),
@@ -16,6 +16,17 @@ SHIPS = {
     'claude': dict(wl=26, hull=[(-60, 36, 28), (-35, 38, 26), (-10, 38, 25), (15, 38, 25), (40, 36, 26), (68, 33, 27)],
                    flag=dict(x=(7, 48), z=(209, 235), notch=5), sails=['vela_mayor', 'vela_gavia_mayor', 'vela_trinquete', 'vela_gavia_trinquete',
                    'vela_mesana', 'vela_cebadera'], cloth='#f0e3c0', rose='vela_mayor'),
+    # these three keep each sail's own color and fly their own flag
+    'sirena': dict(wl=18, hull=[(-55, 27, 27), (-32, 29, 25), (-8, 29.5, 24), (16, 28.5, 24), (40, 27.5, 24), (60, 24, 27)],
+                   flag=dict(x=(-21.35, 11.65), z=(196.5, 210.5), notch=5, color='#1f6169', emblem='star', ink='#e0b85a'),
+                   sails=['sirena_vela_trinquete', 'sirena_vela_velacho', 'sirena_vela_juanete', 'sirena_vela_cangreja',
+                          'sirena_escandalosa', 'sirena_foque', 'sirena_trinquetilla']),
+    'gaviota': dict(wl=16, hull=[(-60, 23, 23), (-36, 25, 22), (-10, 26, 21), (16, 25, 21), (40, 24, 21), (64, 19, 24)],
+                    flag=dict(x=(-37.06, -7.06), z=(181.5, 194.5), notch=5, color='#efe9d8', emblem='gull', ink='#24364f'),
+                    sails=['gaviota_vela_trinquete', 'gaviota_vela_mayor', 'gaviota_escandalosa', 'gaviota_foque', 'gaviota_trinquetilla']),
+    'colibri': dict(wl=15, hull=[(-38, 23, 22), (-20, 24.5, 20), (-2, 24.5, 20), (16, 24, 20), (34, 20, 21)],
+                    flag=dict(x=(1.8, 28.8), z=(164, 175), notch=0, color='#b8352b', point=1),
+                    sails=['colibri_vela_mayor_%d' % i for i in range(1, 6)] + ['colibri_foque']),
 }
 
 def preview(path):
@@ -61,10 +72,13 @@ for spec in sys.argv[2:]:
         meshes.append(dict(c=color, nv=len(q), v=put(q.astype(np.int16)), ni=i.size, i=put(i.astype(np.uint32 if wide else np.uint16)), w=int(wide)))
     sails = []
     for s in S['sails']:
-        curves = [json.loads(m) for m in re.findall(r'let v\w* = (\[\[.*\]\])', open(f'{parts}/{s}.part.txt').read())]
-        sails.append(dict(curves=curves, rose=int(s == S.get('rose'))))
+        text = open(f'{parts}/{s}.part.txt').read()
+        curves = [json.loads(m) for m in re.findall(r'let v\w* = (\[\[.*\]\])', text)]
+        sail = dict(curves=curves, rose=int(s == S.get('rose')))
+        if 'cloth' not in S: sail['c'] = re.search(r'^  color "(#[0-9a-f]{6})"', text, re.M)[1]
+        sails.append(sail)
     muzzles = [[x, side * (w + 1), z] for x, w, z in S['hull'] for side in (1, -1)]
-    out[name] = dict(wl=S['wl'], lo=lo.tolist(), hi=hi.tolist(), meshes=meshes, sails=sails, cloth=S['cloth'], flag=S['flag'], muzzles=muzzles)
+    out[name] = dict(wl=S['wl'], lo=lo.tolist(), hi=hi.tolist(), meshes=meshes, sails=sails, cloth=S.get('cloth'), flag=S['flag'], muzzles=muzzles)
     print(name, sum(m['ni'] for m in meshes) // 3, 'triangles', len(sails), 'sails', {m['c']: m['ni'] // 3 for m in meshes})
 
 head = json.dumps(out, separators=(',', ':')).encode()

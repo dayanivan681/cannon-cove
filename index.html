@@ -242,7 +242,7 @@ body{background:radial-gradient(1200px 620px at 50% -80px,#3a2a44 0,transparent 
 <div><img src="art/isle-0.webp" alt=""><p><b>Reef islands</b>Every sea has its own islands. Hulls can't sit on them and shots can't land there.</p></div>
 <div><svg viewBox="0 0 100 100"><use href="#i-ball"/></svg><p><b>Cannonball</b>One shot a turn at any rival's sea. Everyone sees the splashes and the fires.</p></div>
 <div><svg viewBox="0 0 100 100"><use href="#i-broad"/></svg><p><b>Broadside</b>Once a battle, while your Cuervo Negro floats: three cells in a row.</p></div>
-<div><svg viewBox="0 0 100 100"><use href="#i-spy"/></svg><p><b>Spyglass</b>Once a battle, while your Sloop floats: spot hulls in a 3×3 patch. Only you see them.</p></div>
+<div><svg viewBox="0 0 100 100"><use href="#i-spy"/></svg><p><b>Spyglass</b>Once a battle, while your Colibrí floats: spot hulls in a 3×3 patch. Only you see them.</p></div>
 <div><svg viewBox="0 0 170 120"><use href="#chest"/></svg><p><b>Last hull afloat</b>Sink every rival ship. A captain who leaves the deck loses turns, then gets marooned.</p></div>
 </div>
 <details class="cred"><summary>Credits</summary><p class="mut sm">Ships, islands and effects built in Blender for Cannon Cove, with props from Kenney's Pirate Kit. Sound effects from OpenGameArt packs (Battle at Sea, Ocean Splash, Explosion Somewhere Far, Sea and River Wave Sounds, Fire Crackling, Coin Splash, Pleasing Bell, qubodup Impact, wooden crack hits, seagull ambience) and Kenney's interface, RPG and steel‑drum jingle packs. Music: Woffelsbacher Pirates, Port Town Loop and a victory sting from OpenGameArt. All assets are CC0 public domain.</p></details>
@@ -297,7 +297,7 @@ body{background:radial-gradient(1200px 620px at 50% -80px,#3a2a44 0,transparent 
 /* ---------- rules engine ---------- */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SH=[['Cuervo Negro',5],['Claude',4],['Brigantine',3],['Schooner',3],['Sloop',2]];
+const SH=[['Cuervo Negro',5],['Claude',4],['Sirena',3],['Gaviota',3],['Colibrí',2]];
 const FL=[['#17171b','skull'],['#b3261e','blades'],['#0b6e74','anchor'],['#5b2a86','moon'],['#1f6b33','palm'],['#c98204','star']];
 const AIN=['Calico Wren','Odessa Blackreef','Barnaby Brine','Lucía Sotavento','Pip Marrow','Admiral Grogg'];
 const NAMES=['Mara Saltwind','Jonas Reefcutter','Inés Tidecaller','Rook Halyard','Tamsin Gale','Bo Cutwater','Nell Spindrift','Ezra Keelhaul'];
@@ -669,7 +669,7 @@ const renderBattle=()=>{const G=S.G,mi=myIdx(),me=mi>=0?st.P[mi]:null,cur=st.win
   const T=st.P[S.tab],spot=new Set();
   if(me)me.spy.filter(s=>s.t===T.i).forEach(s=>s.seen.forEach(c=>spot.add(c)));
   $('tgt').innerHTML=boardHTML('tb-bd',T,{aim:myTurn&&!T.out,spot,fresh:S.fresh&&S.fresh.to===T.i?new Set(S.fresh.cells):null,ships:fleetSVG(T,!1)});
-  if(me&&!st.win){const W=[['Cannonball','One cell','i-ball',!0],['Broadside',me.b?'Fired':me.sunk[0]?'Cuervo Negro sunk':'3 in a row, once','i-broad',!me.b&&!me.sunk[0]],['Spyglass',me.s?'Used':me.sunk[4]?'Sloop sunk':'Spot a 3×3 patch, once','i-spy',!me.s&&!me.sunk[4]]];
+  if(me&&!st.win){const W=[['Cannonball','One cell','i-ball',!0],['Broadside',me.b?'Fired':me.sunk[0]?'Cuervo Negro sunk':'3 in a row, once','i-broad',!me.b&&!me.sunk[0]],['Spyglass',me.s?'Used':me.sunk[4]?'Colibrí sunk':'Spot a 3×3 patch, once','i-spy',!me.s&&!me.sunk[4]]];
     if(!W[S.weap][3])S.weap=0;
     $('weap').innerHTML=W.map((w,i)=>`<button data-w="${i}" aria-pressed="${S.weap===i}"${w[3]&&myTurn?'':' disabled'}><b><svg viewBox="0 0 100 100" width="20" height="20" style="vertical-align:-4px" aria-hidden="true"><use href="#${w[2]}"/></svg> ${w[0]}</b><span>${w[1]}</span></button>`).join('')}
   else $('weap').innerHTML='';
