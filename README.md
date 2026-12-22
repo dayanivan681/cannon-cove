@@ -3,7 +3,7 @@
 An original Caribbean pirate naval battle for 2–4 captains. Hide your fleet among reef islands, then take turns firing cannonballs, broadsides and spyglasses at rival seas. Last hull afloat takes the treasure.
 
 - **3D sea** built with three.js: ships, islands, cannon fire, splashes, explosions, fires and sinking wrecks.
-- **Sound and music**: cannon booms, whistles, splashes, wood cracks, ocean ambience, steel‑drum jingles and a pirate soundtrack. Toggle both from the header.
+- **Sound and music**: cannon booms, whistles, splashes, wood cracks, ocean ambience, steel‑drum jingles and an original orchestral soundtrack. Toggle both from the header.
 - **Online lobbies, no login**: host a cove (listed or invite‑only), share the link or 5‑letter code, and anyone can join. Practice against AI captains offline.
 - Falls back to a 2D board when WebGL isn't available. Every cell stays reachable by keyboard and screen reader.
 
@@ -34,16 +34,16 @@ Then open http://localhost:8080.
 | `models/` | Blender ships and rowboat (`fleet.js`, `rowboat.js`), kraken and fort (`extras.js`), islands and props (`cove.js`): glTF packs stored as base64 so any host serves them |
 | `sfx/`, `music/` | Sound effects and music (MP3) |
 | `video/` | Home-page animation, rendered in Blender |
-| `tools/` | Blender scripts that build the boats (`boats.py`), export the game models (`gameships.py`) and make the kraken, fort and chest (`extras.py`) |
+| `tools/` | Blender scripts that build the boats (`boats.py`), export the game models (`gameships.py`) and make the kraken, fort and chest (`extras.py`). `music/` holds the score: `samples.py` and `choir.py` index the instruments, `score.py` plays and mixes it |
 | `art/` | 2D sprites for the no‑WebGL fallback |
 | `src/` | Source of `sea3d.js`. Rebuild with `npm install && npm run build` in `src/` |
 
 ## Credits
 
-All third‑party assets are CC0 (public domain):
+Third‑party assets are CC0 (public domain) unless noted:
 
 - 3D props and island pieces: Kenney, *Pirate Kit* (kenney.nl).
 - Sound effects: OpenGameArt packs *Battle at Sea*, *Cannon Fire*, *Ocean Splash*, *Explosion Somewhere Far*, *Sea and River Wave Sounds*, *Fire Crackling*, *Coin Splash*, *Pleasing Bell*, *qubodup Impact*, wooden crack hits and seagull ambience. Kenney's *Interface Sounds*, *RPG Audio* and *Music Jingles* (steel drums).
-- Music: *Woffelsbacher Pirates* and *Port Town Loop* from OpenGameArt, plus a CC0 victory sting.
+- Music: an original theme in G minor for orchestra, choir and drums, written for Cannon Cove in `tools/music/`. Instruments: *VSCO 2 Community Edition* by Versilian Studios (CC0). Choir: *Fluid R3* sound font, © 2000–2002, 2008 Frank Wen (MIT licence).
 
 Ships, the sea, the game design and all code are original to Cannon Cove.

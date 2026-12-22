@@ -245,7 +245,7 @@ body{background:radial-gradient(1200px 620px at 50% -80px,#3a2a44 0,transparent 
 <div><svg viewBox="0 0 100 100"><use href="#i-spy"/></svg><p><b>Spyglass</b>Once a battle, while your Colibrí floats: spot hulls in a 3×3 patch. Only you see them.</p></div>
 <div><svg viewBox="0 0 170 120"><use href="#chest"/></svg><p><b>Last hull afloat</b>Sink every rival ship. A captain who leaves the deck loses turns, then gets marooned.</p></div>
 </div>
-<details class="cred"><summary>Credits</summary><p class="mut sm">Ships, islands and effects built in Blender for Cannon Cove, with props from Kenney's Pirate Kit. Sound effects from OpenGameArt packs (Battle at Sea, Ocean Splash, Explosion Somewhere Far, Sea and River Wave Sounds, Fire Crackling, Coin Splash, Pleasing Bell, qubodup Impact, wooden crack hits, seagull ambience) and Kenney's interface, RPG and steel‑drum jingle packs. Music: Woffelsbacher Pirates, Port Town Loop and a victory sting from OpenGameArt. All assets are CC0 public domain.</p></details>
+<details class="cred"><summary>Credits</summary><p class="mut sm">Ships, islands and effects built in Blender for Cannon Cove, with props from Kenney's Pirate Kit. Sound effects from OpenGameArt packs (Battle at Sea, Ocean Splash, Explosion Somewhere Far, Sea and River Wave Sounds, Fire Crackling, Coin Splash, Pleasing Bell, qubodup Impact, wooden crack hits, seagull ambience) and Kenney's interface, RPG and steel‑drum jingle packs. Music: an original orchestral score composed for Cannon Cove, played with recorded instruments from VSCO 2 Community Edition (Versilian Studios) and the choir of the Fluid R3 sound font (Frank Wen, MIT licence). All other assets are CC0 public domain.</p></details>
 </div></div>
 </section>
 
@@ -434,7 +434,7 @@ const AU=(()=>{
   const music=n=>{want=n;if(!ctx)return;
     const t=ctx.currentTime,on=pref.mu?n:null;if(on===cur)return;cur=on;
     for(const k in mus)if(k!==on){const m=mus[k];m.g.gain.setTargetAtTime(0,t,.35);clearTimeout(m.st);m.st=setTimeout(()=>{if(cur!==k)stop(m)},2200)}
-    if(!on)return;const m=track(on);clearTimeout(m.st);start(m,on);m.g.gain.setTargetAtTime(on==='victory'?.5:.3,t,.45)};
+    if(!on)return;const m=track(on);clearTimeout(m.st);start(m,on);m.g.gain.setTargetAtTime({victory:.45,harbor:.42}[on]||.32,t,.45)};
   const sync=()=>{$('snd').setAttribute('aria-pressed',!!pref.fx);$('mus').setAttribute('aria-pressed',!!pref.mu)};
   const set=(k,v)=>{pref[k]=v?1:0;ls.set('cc:au',pref);sync();unlock();
     if(ctx){const t=ctx.currentTime;fxG.gain.setTargetAtTime(pref.fx,t,.05);amG.gain.setTargetAtTime(pref.fx,t,.3)}
