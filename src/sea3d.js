@@ -1,6 +1,7 @@
 /* Cannon Cove 3D sea: three.js board views with water, ships, islands and battle effects. */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const KINDS = ['galleon', 'frigate', 'brig', 'schooner', 'sloop'];
 const LEN = [5, 4, 3, 3, 2];
@@ -38,8 +39,8 @@ function writhe(mat) {
 function load(base) {
   if (LOADING) return LOADING;
   const gl = new GLTFLoader(), parse = b => new Promise((res, rej) => gl.parse(b, '', res, rej));
-  LOADING = Promise.all([unpack(base, 'models/cove.js', '__coveGLB'), unpack(base, 'models/fleet.js', '__fleetGLB'), unpack(base, 'models/rowboat.js', '__rowGLB'), unpack(base, 'models/extras.js', '__extrasGLB')])
-    .then(bins => Promise.all(bins.map(parse))).then(([cove, fleet, row, extras]) => {
+  LOADING = Promise.all([unpack(base, 'models/cove.js', '__coveGLB'), unpack(base, 'models/fleet.js', '__fleetGLB'), unpack(base, 'models/rowboat.js', '__rowGLB'), unpack(base, 'models/extras.js', '__extrasGLB'), unpack(base, 'models/builds.js', '__buildsBIN')])
+    .then(bins => { const built = bins.pop(); return Promise.all(bins.map(parse)).then(glbs => [...glbs, built]); }).then(([cove, fleet, row, extras, built]) => {
       LIB = {};
       for (const n of ['tentacle', 'head', 'fort']) {
         LIB[n] = extras.scene.getObjectByName(n);
@@ -56,7 +57,10 @@ function load(base) {
         LIB[n] = wrap;
       }
       fleet.scene.updateMatrixWorld(true);
-      KINDS.forEach((k, i) => { LIB[k] = buildShip(fleet.scene.getObjectByName(k), LEN[i]); });
+      KINDS.forEach((k, i) => { if (i > 1) LIB[k] = buildShip(fleet.scene.getObjectByName(k), LEN[i]); });
+      // the two biggest ships of the fleet are the ones designed in 3D Builds: Cuervo Negro (5) and Claude (4)
+      const B = readBuilds(built);
+      LIB.galleon = buildBuilt(B, 'cuervo', LEN[0]); LIB.frigate = buildBuilt(B, 'claude', LEN[1]);
       row.scene.traverse(m => { if (m.isMesh) { m.material = shipMat(m.material.name); m.castShadow = true; } });
       LIB.rowboat = { scene: row.scene, clips: row.animations };
       return LIB;
@@ -88,6 +92,71 @@ function buildShip(node, L) {
   const grp = new THREE.Group();
   for (const [g, name] of parts) { g.applyMatrix4(fit); const m = new THREE.Mesh(g, shipMat(name)); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
   grp.userData.muzzles = muzzles.map(p => p.applyMatrix4(fit));
+  return grp;
+}
+
+/* ---------------------------------------------------------------- the 3D Builds ships (mm, bow +x, z up) */
+function readBuilds(buf) {
+  const n = new DataView(buf).getUint32(0, true), data = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+  data.arr = (T, at, len) => new T(buf.slice(4 + n + at, 4 + n + at + len * T.BYTES_PER_ELEMENT));
+  return data;
+}
+function paint(hex) {
+  const name = 'b3d' + hex; if (MAT[name]) return MAT[name];
+  const gold = hex === '#e0a93a' || hex === '#f0bc48', glow = hex === '#ffd15e' || hex === '#ffd98a';
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: gold ? .32 : .68, metalness: gold ? .65 : 0, emissive: new THREE.Color(glow ? hex : '#000000'), emissiveIntensity: glow ? 1.6 : 0 });
+  m.name = name; return MAT[name] = m;
+}
+function clothMat(cloth, rose) {
+  const black = cloth !== '#f0e3c0';
+  if (!black && !rose) return shipMat('canvas');
+  const name = black ? 'b3d_blacksail' : 'b3d_rose'; if (MAT[name]) return MAT[name];
+  const T = shipTextures(); let m;
+  if (black) { m = new THREE.MeshStandardMaterial({ map: T.patched, color: new THREE.Color('#42454f'), side: THREE.DoubleSide, roughness: .86 }); billow(m, false); }
+  else {
+    const map = canvasTex(512, 512, g => {
+      g.drawImage(T.canvas.image, 0, 0); g.translate(256, 246); g.scale(512 / 98, 512 / 54); g.fillStyle = '#b8271c'; g.beginPath();
+      for (let i = 0; i < 16; i++) { const r = [15, 3.6, 9, 3.6][i % 4], a = Math.PI / 2 + i * Math.PI / 8; g.lineTo(r * Math.cos(a), -r * Math.sin(a)); }
+      g.fill();
+    });
+    map.flipY = false;
+    const base = shipMat('canvas'); m = base.clone(); m.map = m.emissiveMap = map; m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey;
+  }
+  m.name = name; return MAT[name] = m;
+}
+function grid(nu, nv, at) {
+  const pos = [], uv = [], idx = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const [p, t] = at(i / nu, j / nv); pos.push(...p); uv.push(...t);
+    if (i && j) { const a = j * (nu + 1) + i; idx.push(a - nu - 2, a - nu - 1, a, a - nu - 2, a, a - 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/* a sail is the surface through three curves (foot, middle, head), the same ones the printed model uses */
+function sailGeometry(curves) {
+  const C = curves.map(c => new THREE.CatmullRomCurve3(c.map(p => new THREE.Vector3(...p))));
+  return grid(16, 8, (u, v) => {
+    const q = C.map(c => c.getPoint(u)), w = [2 * (v - .5) * (v - 1), -4 * v * (v - 1), 2 * v * (v - .5)];
+    return [[0, 1, 2].map(k => q.reduce((sum, p, i) => sum + p.getComponent(k) * w[i], 0)), [u, v]];
+  });
+}
+function buildBuilt(B, name, L) {
+  const S = B[name], size = [0, 1, 2].map(i => S.hi[i] - S.lo[i]), mid = (S.lo[0] + S.hi[0]) / 2;
+  const sx = (L - 0.06) / size[0], sz = Math.min(sx, 1.2 / size[1]), sy = sx * 0.82;
+  const fit = new THREE.Matrix4().set(sx, 0, 0, -mid * sx, 0, 0, sy, -S.wl * sy, 0, -sz, 0, 0, 0, 0, 0, 1);
+  const grp = new THREE.Group();
+  const add = (g, mat) => { g.applyMatrix4(fit); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; grp.add(m); };
+  for (const m of S.meshes) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(B.arr(Int16Array, m.v, m.nv * 3), v => v / 100), 3));
+    g.setIndex(new THREE.BufferAttribute(B.arr(m.w ? Uint32Array : Uint16Array, m.i, m.ni), 1));
+    add(toCreasedNormals(g, .6), paint(m.c));
+  }
+  for (const s of S.sails) add(sailGeometry(s.curves), clothMat(S.cloth, s.rose));
+  const { x, z, notch } = S.flag;
+  add(grid(14, 8, (u, v) => [[x[0] + u * (x[1] - x[0] - notch * (1 - Math.abs(2 * v - 1))), 0, z[0] + v * (z[1] - z[0])], [u, 1 - v]]), shipMat('jolly_roger'));
+  grp.userData.muzzles = S.muzzles.map(p => new THREE.Vector3(...p).applyMatrix4(fit));
   return grp;
 }
 
@@ -218,19 +287,23 @@ float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h
 float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.13+vec2(7.1,3.7); a*=.5; } return s; }
 vec3 skyColor(vec3 d){
   float y=max(d.y,0.);
-  vec3 hor=mix(vec3(1.05,.52,.30), vec3(.07,.11,.24), uNight);
-  vec3 mid=mix(vec3(.82,.46,.52), vec3(.028,.055,.15), uNight);
-  vec3 top=mix(vec3(.17,.25,.52), vec3(.004,.009,.04), uNight);
+  vec3 hor=mix(vec3(.70,.80,.86), vec3(.07,.11,.24), uNight);
+  vec3 mid=mix(vec3(.38,.60,.84), vec3(.028,.055,.15), uNight);
+  vec3 top=mix(vec3(.12,.32,.68), vec3(.004,.009,.04), uNight);
   vec3 c=mix(hor,mid,smoothstep(0.,.14,y)); c=mix(c,top,smoothstep(.1,.6,y));
   float s=max(dot(d,uSunDir),0.);
-  c+=mix(vec3(1.,.6,.28), vec3(.45,.55,.85), uNight)*(pow(s,900.)*7.+pow(s,40.)*.45+pow(s,5.)*.14);
+  c+=mix(vec3(1.,.92,.74), vec3(.45,.55,.85), uNight)*(pow(s,900.)*7.+pow(s,40.)*.3+pow(s,5.)*.08);
   float cl=smoothstep(.5,.86,fbm(d.xz/(y+.14)*1.5+vec2(uTime*.006,0.)))*smoothstep(.015,.14,y);
-  c=mix(c, mix(vec3(1.15,.7,.56), vec3(.09,.11,.23), uNight), cl*.72);
+  c=mix(c, mix(vec3(1.05,1.06,1.08), vec3(.09,.11,.23), uNight), cl*.8);
   c+=uNight*step(.9972,h21(floor(d.xz/(y+.35)*160.)))*smoothstep(.06,.3,y)*.8;
   return c;
 }`;
 const SKY_VS = `varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }`;
-const SKY_FS = SKY_GLSL + `varying vec3 vDir; void main(){ gl_FragColor=vec4(skyColor(normalize(vDir)),1.);
+const SKY_FS = SKY_GLSL + `varying vec3 vDir; void main(){ vec3 d=normalize(vDir), col=skyColor(d); float az=atan(d.x,d.z);
+  float ridge=(.012+.040*fbm(vec2(az*7.,3.))+.010*fbm(vec2(az*31.,9.)))*smoothstep(.34,.58,vn(vec2(az*3.1,.5)));
+  vec3 hill=mix(vec3(.10,.17,.07), vec3(.30,.42,.46), .28+.25*vn(vec2(az*19.,d.y*90.)));
+  col=mix(col, mix(hill, vec3(.012,.022,.05), uNight), smoothstep(ridge+.0015,ridge-.0015,d.y)*step(.004,ridge));
+  gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -253,11 +326,11 @@ void main(){
   float inb=step(0.,cell.x)*step(cell.x,10.)*step(0.,cell.y)*step(cell.y,10.);
   float d=mix(3., texture2D(uDist,uv).r*3., inb);
   float lag=smoothstep(.95,.25,d);
-  vec3 col=mix(mix(vec3(.003,.045,.072),vec3(.001,.01,.028),uNight), mix(vec3(.01,.17,.19),vec3(.004,.045,.07),uNight), clamp(h*1.7-.45,0.,1.));
-  col=mix(col, mix(vec3(.022,.3,.28),vec3(.01,.12,.14),uNight), lag*.8);
-  col=mix(col, skyColor(R), clamp(fr*1.05+.04,0.,1.));
+  vec3 col=mix(mix(vec3(.004,.085,.15),vec3(.001,.01,.028),uNight), mix(vec3(.015,.21,.30),vec3(.004,.045,.07),uNight), clamp(h*1.7-.45,0.,1.));
+  col=mix(col, mix(vec3(.03,.36,.38),vec3(.01,.12,.14),uNight), lag*.8);
+  col=mix(col, skyColor(R), clamp(fr*1.05+.04,0.,1.)*mix(.72,1.,uNight));
   float s=max(dot(R,uSunDir),0.);
-  col+=mix(vec3(1.,.66,.34),vec3(.5,.62,.9),uNight)*(pow(s,320.)*2.4+pow(s,45.)*.11);
+  col+=mix(vec3(1.,.93,.78),vec3(.5,.62,.9),uNight)*(pow(s,320.)*mix(1.2,2.4,uNight)+pow(s,45.)*mix(.04,.1,uNight));
   float foam=smoothstep(.42,.3,d)*smoothstep(.1,.2,d)*smoothstep(.35,.65,vn(p*7.+vec2(t*.6,-t*.4))*.6+vn(p*15.-t*.5)*.4);
   foam+=smoothstep(.77,.9,h)*.09*(1.-inb*.5);
   col=mix(col, mix(vec3(.93,.9,.86),vec3(.3,.4,.55),uNight), clamp(foam,0.,.85));
@@ -272,7 +345,7 @@ void main(){
   col=mix(col,vec3(1.,.22,.14),k.r*(.1*inner+.5*edge));
   col=mix(col,vec3(1.,.66,.14),k.b*(.34*inner+.75*edge)*(.8+.2*sin(t*3.)));
   float fog=smoothstep(30.,90.,range);
-  col=mix(col, skyColor(normalize(vec3(-V.x,.012,-V.z))), fog);
+  col=mix(col, mix(vec3(.22,.45,.62), skyColor(normalize(vec3(-V.x,.012,-V.z))), uNight), fog);
   gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -336,7 +409,7 @@ class View {
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio || 1, this.small ? 1.5 : 1.75));
     r.shadowMap.enabled = !this.small; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.domElement.className = 'sea3d-cv';
     host.appendChild(r.domElement);
@@ -345,17 +418,17 @@ class View {
     this.cam = new THREE.PerspectiveCamera(32, 1, 0.3, 500);
     this.dist = new THREE.DataTexture(new Uint8Array(40 * 40 * 4), 40, 40); this.dist.magFilter = this.dist.minFilter = THREE.LinearFilter;
     this.mask = new THREE.DataTexture(new Uint8Array(100 * 4), 10, 10); this.mask.magFilter = this.mask.minFilter = THREE.NearestFilter;
-    const wu = this.wu = { uTime: { value: 0 }, uNight: { value: 0 }, uSunDir: { value: new THREE.Vector3(-0.42, 0.16, -0.89).normalize() }, uDist: { value: this.dist }, uMask: { value: this.mask } };
+    const wu = this.wu = { uTime: { value: 0 }, uNight: { value: 0 }, uSunDir: { value: new THREE.Vector3(-0.42, 0.4, -0.82).normalize() }, uDist: { value: this.dist }, uMask: { value: this.mask } };
     const skyMat = () => new THREE.ShaderMaterial({ uniforms: { uTime: wu.uTime, uNight: wu.uNight, uSunDir: wu.uSunDir }, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false });
     const dome = new THREE.SphereGeometry(200, 48, 24);
     sc.add(new THREE.Mesh(dome, skyMat()));
     this.envScene = new THREE.Scene(); this.envScene.add(new THREE.Mesh(dome, skyMat()));
-    this.hemi = new THREE.HemisphereLight(0xffe2d0, 0x1d5160, 0.85); sc.add(this.hemi);
-    const sun = this.sun = new THREE.DirectionalLight(0xffc995, 3.1);
+    this.hemi = new THREE.HemisphereLight(0xdcebff, 0x2a6878, 1); sc.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(0xfff0da, 2.7);
     sun.position.set(-7, 6.5, 5.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025; sc.add(sun);
-    const rim = this.rim = new THREE.DirectionalLight(0xffa070, 1.4); rim.position.set(-4, 2.5, -9); sc.add(rim);
+    const rim = this.rim = new THREE.DirectionalLight(0xbfd6ff, 0.8); rim.position.set(-4, 2.5, -9); sc.add(rim);
     this.flash = new THREE.PointLight(0xffa040, 0, 7, 1.4); sc.add(this.flash);
     this.night = 0; this.makeEnv(); sc.environmentIntensity = 0.8;
     this.water = new THREE.Mesh(new THREE.PlaneGeometry(260, 260, 180, 180).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: wu, vertexShader: WATER_VS, fragmentShader: WATER_FS }));
@@ -373,7 +446,7 @@ class View {
     this.reticle.visible = false; this.reticle.renderOrder = 4; sc.add(this.reticle);
     this.balls = []; this.anims = []; this.debris = []; this.fires = new Map(); this.markers = new Map(); this.ships = new Map(); this.isles = new Map(); this.pending = new Map();
     this.survivors = []; this.krakens = []; this.labels = []; this.gulls = []; this.flags = null; this.row = null; this.move = null;
-    if (this.war) this.flags = { near: this.flagship('galleon', -7.0, .3, Math.PI / 2 + .14), far: this.flagship('frigate', 7.0, -.6, -Math.PI / 2 - .14) };
+    if (this.war) this.flags = { near: this.flagship('frigate', -7.0, .3, Math.PI / 2 + .14), far: this.flagship('galleon', 7.0, -.6, -Math.PI / 2 - .14) };
     if (!this.small) { this.row = this.rowboat(.64); this.makeGulls(5); }
     this.state = null; this.key = null; this.gen = 0; this.sinking = 0; this.hover = null; this.shake = 0; this.t = 0; this.last = performance.now();
     this.raycaster = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -388,10 +461,11 @@ class View {
   }
   setNight(n) {
     n = n ? 1 : 0; if (this.night === n) return; this.night = n; this.wu.uNight.value = n;
-    this.hemi.color.set(n ? 0x8ea4e0 : 0xffe2d0); this.hemi.groundColor.set(n ? 0x14202c : 0x1d5160); this.hemi.intensity = n ? 0.6 : 0.85;
-    this.sun.color.set(n ? 0xb4caff : 0xffc995); this.sun.intensity = n ? 1.5 : 3.1;
-    this.rim.color.set(n ? 0x6a86d8 : 0xffa070); this.rim.intensity = n ? 0.8 : 1.4;
-    this.renderer.toneMappingExposure = n ? 1.25 : 1.05;
+    this.hemi.color.set(n ? 0x8ea4e0 : 0xdcebff); this.hemi.groundColor.set(n ? 0x14202c : 0x2a6878); this.hemi.intensity = n ? 0.6 : 1;
+    this.wu.uSunDir.value.set(-0.42, n ? 0.16 : 0.4, n ? -0.89 : -0.82).normalize();
+    this.sun.color.set(n ? 0xb4caff : 0xfff0da); this.sun.intensity = n ? 1.5 : 2.7;
+    this.rim.color.set(n ? 0x6a86d8 : 0xbfd6ff); this.rim.intensity = 0.8;
+    this.renderer.toneMappingExposure = n ? 1.25 : 1;
     this.makeEnv();
   }
   /* --------- scenery */

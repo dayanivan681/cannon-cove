@@ -204,7 +204,7 @@ body{background:radial-gradient(1200px 620px at 50% -80px,#3a2a44 0,transparent 
 <main>
 <section id="v-home">
 <div class="hero">
-<video class="scene" src="video/hero.mp4" poster="video/hero.jpg" autoplay muted loop playsinline preload="auto" aria-label="A pirate galleon fires a broadside at sunset"></video>
+<video class="scene" src="video/hero.mp4" poster="video/hero.jpg" autoplay muted loop playsinline preload="auto" aria-label="Two pirate ships, Cuervo Negro and Claude, sailing on a sunny sea"></video>
 <div class="ttl"><h1>Cannon Cove</h1><p>Hide your fleet among the reefs, out-shoot up to three rival captains, and keep the last hull afloat to take the treasure.</p></div>
 </div>
 
@@ -241,7 +241,7 @@ body{background:radial-gradient(1200px 620px at 50% -80px,#3a2a44 0,transparent 
 <div class="how">
 <div><img src="art/isle-0.webp" alt=""><p><b>Reef islands</b>Every sea has its own islands. Hulls can't sit on them and shots can't land there.</p></div>
 <div><svg viewBox="0 0 100 100"><use href="#i-ball"/></svg><p><b>Cannonball</b>One shot a turn at any rival's sea. Everyone sees the splashes and the fires.</p></div>
-<div><svg viewBox="0 0 100 100"><use href="#i-broad"/></svg><p><b>Broadside</b>Once a battle, while your Galleon floats: three cells in a row.</p></div>
+<div><svg viewBox="0 0 100 100"><use href="#i-broad"/></svg><p><b>Broadside</b>Once a battle, while your Cuervo Negro floats: three cells in a row.</p></div>
 <div><svg viewBox="0 0 100 100"><use href="#i-spy"/></svg><p><b>Spyglass</b>Once a battle, while your Sloop floats: spot hulls in a 3×3 patch. Only you see them.</p></div>
 <div><svg viewBox="0 0 170 120"><use href="#chest"/></svg><p><b>Last hull afloat</b>Sink every rival ship. A captain who leaves the deck loses turns, then gets marooned.</p></div>
 </div>
@@ -297,7 +297,7 @@ body{background:radial-gradient(1200px 620px at 50% -80px,#3a2a44 0,transparent 
 /* ---------- rules engine ---------- */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SH=[['Galleon',5],['Frigate',4],['Brigantine',3],['Schooner',3],['Sloop',2]];
+const SH=[['Cuervo Negro',5],['Claude',4],['Brigantine',3],['Schooner',3],['Sloop',2]];
 const FL=[['#17171b','skull'],['#b3261e','blades'],['#0b6e74','anchor'],['#5b2a86','moon'],['#1f6b33','palm'],['#c98204','star']];
 const AIN=['Calico Wren','Odessa Blackreef','Barnaby Brine','Lucía Sotavento','Pip Marrow','Admiral Grogg'];
 const NAMES=['Mara Saltwind','Jonas Reefcutter','Inés Tidecaller','Rook Halyard','Tamsin Gale','Bo Cutwater','Nell Spindrift','Ezra Keelhaul'];
@@ -448,7 +448,7 @@ const AU=(()=>{
 
 /* ---------- 3D sea (three.js views; the button grid stays underneath for keyboards and screen readers) ---------- */
 let V3=null;
-const isNight=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const isNight=()=>document.documentElement.dataset.theme==='dark';
 const mk3=P=>[...P.mk].map(([c,m])=>[c,m==='h'&&P.sunk[P.owner.get(c)]?'s':m]);
 const ships3=(P,all)=>P.fl?P.fl.map((v,i)=>({i,v,sunk:P.sunk[i]})).filter(x=>all||x.sunk):[];
 const init3d=()=>{if(V3||init3d.busy||!window.Sea3D||!Sea3D.supported())return;init3d.busy=1;
@@ -669,7 +669,7 @@ const renderBattle=()=>{const G=S.G,mi=myIdx(),me=mi>=0?st.P[mi]:null,cur=st.win
   const T=st.P[S.tab],spot=new Set();
   if(me)me.spy.filter(s=>s.t===T.i).forEach(s=>s.seen.forEach(c=>spot.add(c)));
   $('tgt').innerHTML=boardHTML('tb-bd',T,{aim:myTurn&&!T.out,spot,fresh:S.fresh&&S.fresh.to===T.i?new Set(S.fresh.cells):null,ships:fleetSVG(T,!1)});
-  if(me&&!st.win){const W=[['Cannonball','One cell','i-ball',!0],['Broadside',me.b?'Fired':me.sunk[0]?'Galleon sunk':'3 in a row, once','i-broad',!me.b&&!me.sunk[0]],['Spyglass',me.s?'Used':me.sunk[4]?'Sloop sunk':'Spot a 3×3 patch, once','i-spy',!me.s&&!me.sunk[4]]];
+  if(me&&!st.win){const W=[['Cannonball','One cell','i-ball',!0],['Broadside',me.b?'Fired':me.sunk[0]?'Cuervo Negro sunk':'3 in a row, once','i-broad',!me.b&&!me.sunk[0]],['Spyglass',me.s?'Used':me.sunk[4]?'Sloop sunk':'Spot a 3×3 patch, once','i-spy',!me.s&&!me.sunk[4]]];
     if(!W[S.weap][3])S.weap=0;
     $('weap').innerHTML=W.map((w,i)=>`<button data-w="${i}" aria-pressed="${S.weap===i}"${w[3]&&myTurn?'':' disabled'}><b><svg viewBox="0 0 100 100" width="20" height="20" style="vertical-align:-4px" aria-hidden="true"><use href="#${w[2]}"/></svg> ${w[0]}</b><span>${w[1]}</span></button>`).join('')}
   else $('weap').innerHTML='';
