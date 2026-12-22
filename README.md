@@ -31,10 +31,10 @@ Then open http://localhost:8080.
 | --- | --- |
 | `index.html` | Game, UI, rules, AI captains, networking, audio |
 | `sea3d.js` | 3D sea (three.js bundle) |
-| `models/` | Blender ships and rowboat (`fleet.js`, `rowboat.js`), islands and props (`cove.js`): glTF packs stored as base64 so any host serves them |
+| `models/` | Blender ships and rowboat (`fleet.js`, `rowboat.js`), kraken and fort (`extras.js`), islands and props (`cove.js`): glTF packs stored as base64 so any host serves them |
 | `sfx/`, `music/` | Sound effects and music (MP3) |
 | `video/` | Home-page animation, rendered in Blender |
-| `tools/` | Blender scripts that build the boats (`boats.py`) and export the game models (`gameships.py`) |
+| `tools/` | Blender scripts that build the boats (`boats.py`), export the game models (`gameships.py`) and make the kraken, fort and chest (`extras.py`) |
 | `art/` | 2D sprites for the no‑WebGL fallback |
 | `src/` | Source of `sea3d.js`. Rebuild with `npm install && npm run build` in `src/` |
 

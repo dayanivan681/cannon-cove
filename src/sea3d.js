@@ -24,12 +24,28 @@ const unpack = (base, file, key) => new Promise((res, rej) => {
   const sc = document.createElement('script'); sc.src = base + file; sc.async = true; sc.onload = take; sc.onerror = () => rej(new Error(file + ' failed to load'));
   document.head.appendChild(sc);
 });
+// kraken arms: sway and curl in the vertex shader
+function writhe(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = SHIP_U.uTime;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float h = max(0., position.y), ph = modelMatrix[3].x * 2.1 + modelMatrix[3].z * 1.7;
+        transformed.x += sin(uTime * 3.1 + h * 2.3 + ph) * .11 * h + h * h * (.04 + .07 * sin(uTime * 1.4 + ph));
+        transformed.z += cos(uTime * 2.5 + h * 1.8 + ph) * .09 * h; }`);
+  };
+  mat.customProgramCacheKey = () => 'writhe';
+}
 function load(base) {
   if (LOADING) return LOADING;
   const gl = new GLTFLoader(), parse = b => new Promise((res, rej) => gl.parse(b, '', res, rej));
-  LOADING = Promise.all([unpack(base, 'models/cove.js', '__coveGLB'), unpack(base, 'models/fleet.js', '__fleetGLB'), unpack(base, 'models/rowboat.js', '__rowGLB')])
-    .then(bins => Promise.all(bins.map(parse))).then(([cove, fleet, row]) => {
+  LOADING = Promise.all([unpack(base, 'models/cove.js', '__coveGLB'), unpack(base, 'models/fleet.js', '__fleetGLB'), unpack(base, 'models/rowboat.js', '__rowGLB'), unpack(base, 'models/extras.js', '__extrasGLB')])
+    .then(bins => Promise.all(bins.map(parse))).then(([cove, fleet, row, extras]) => {
       LIB = {};
+      for (const n of ['tentacle', 'head', 'fort']) {
+        LIB[n] = extras.scene.getObjectByName(n);
+        LIB[n].traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.envMapIntensity = .6; m.castShadow = true; m.receiveShadow = n === 'fort'; } });
+      }
+      LIB.tentacle.traverse(m => { if (m.isMesh) writhe(m.material); });
       cove.scene.updateMatrixWorld(true);
       const toned = new Set();
       cove.scene.traverse(m => { if (m.isMesh && !toned.has(m.material)) { toned.add(m.material); m.material.color.setRGB(.66, .62, .56); } });
@@ -348,6 +364,7 @@ class View {
     shp.position.y = 0.03; shp.receiveShadow = true; shp.renderOrder = 1; sc.add(shp);
     const T = textures();
     this.buoys();
+    if (!this.small) { const f = LIB.fort.clone(true); f.position.set(-7.3, 0, -6.6); f.rotation.y = .42; f.scale.setScalar(.92); sc.add(f); }
     this.layer = new THREE.Group(); sc.add(this.layer);
     this.addP = new Particles(this.small ? 900 : 2600, T.soft, true);
     this.smkP = new Particles(this.small ? 900 : 2600, T.puff, false);
@@ -355,7 +372,7 @@ class View {
     this.reticle = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: T.reticle, transparent: true, depthWrite: false, color: 0xffffff, toneMapped: false }));
     this.reticle.visible = false; this.reticle.renderOrder = 4; sc.add(this.reticle);
     this.balls = []; this.anims = []; this.debris = []; this.fires = new Map(); this.markers = new Map(); this.ships = new Map(); this.isles = new Map(); this.pending = new Map();
-    this.survivors = []; this.labels = []; this.gulls = []; this.flags = null; this.row = null; this.move = null;
+    this.survivors = []; this.krakens = []; this.labels = []; this.gulls = []; this.flags = null; this.row = null; this.move = null;
     if (this.war) this.flags = { near: this.flagship('galleon', -7.0, .3, Math.PI / 2 + .14), far: this.flagship('frigate', 7.0, -.6, -Math.PI / 2 - .14) };
     if (!this.small) { this.row = this.rowboat(.64); this.makeGulls(5); }
     this.state = null; this.key = null; this.gen = 0; this.sinking = 0; this.hover = null; this.shake = 0; this.t = 0; this.last = performance.now();
@@ -408,6 +425,27 @@ class View {
     const b = this.rowboat(.42); b.g.position.set(x, 0, z + .55);
     b.dir = new THREE.Vector3(x > 0 ? 1 : -1, 0, .45).normalize(); b.g.rotation.y = Math.atan2(-b.dir.z, b.dir.x);
     this.survivors.push(b);
+  }
+  kraken(x, z, L, d) {
+    if (this.small || reduced()) return;
+    const g = new THREE.Group(), h = (L - 1) / 2 + .7, arms = [];
+    g.position.set(x, 0, z); this.scene.add(g);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * 6.283 + .5, u = Math.cos(a) * h, w = Math.sin(a) * 1.05, px = d ? w : u, pz = d ? u : w;
+      const m = LIB.tentacle.clone(true); m.position.set(px, -3, pz); m.rotation.y = Math.atan2(pz, -px); m.scale.setScalar(rnd(.75, 1.05)); g.add(m); arms.push(m);
+      if (i % 2) this.after(.15 + i * .1, () => { if (g.parent) this.splash(x + px, z + pz); });
+    }
+    const head = LIB.head.clone(true); head.rotation.y = -Math.PI / 2; head.position.set(0, -2, d ? -(h + .5) : -1.7); g.add(head);
+    this.krakens.push({ g, arms, head, t: 0 });
+  }
+  rise(dt) {
+    const up = (t, from, dur) => ease(Math.max(0, Math.min(1, (t - from) / dur)));
+    for (let i = this.krakens.length - 1; i >= 0; i--) {
+      const K = this.krakens[i]; K.t += dt;
+      K.arms.forEach((m, j) => { m.position.y = -3 + 2.85 * up(K.t, j * .09, 1.1) * (1 - up(K.t, 5 + j * .05, 1.3)); });
+      K.head.position.y = -2 + 1.8 * up(K.t, .5, 1.2) * (1 - up(K.t, 4.8, 1.2)) + Math.sin(K.t * 3) * .04;
+      if (K.t > 6.8) { this.scene.remove(K.g); this.krakens.splice(i, 1); }
+    }
   }
   makeGulls(n) {
     const white = new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: .8, side: THREE.DoubleSide });
@@ -507,7 +545,7 @@ class View {
     for (const o of [...this.isles.values(), ...this.ships.values()]) this.layer.remove(o);
     for (const o of this.markers.values()) this.layer.remove(o.obj);
     for (const b of this.balls) this.scene.remove(b.mesh, b.shadow);
-    for (const b of this.survivors) this.scene.remove(b.g); this.survivors = []; this.isles.clear(); this.ships.clear(); this.markers.clear(); this.fires.clear(); this.pending.clear(); this.balls = []; this.gen++; this.sinking = 0;
+    for (const b of this.survivors) this.scene.remove(b.g); this.survivors = []; for (const K of this.krakens) this.scene.remove(K.g); this.krakens = []; this.isles.clear(); this.ships.clear(); this.markers.clear(); this.fires.clear(); this.pending.clear(); this.balls = []; this.gen++; this.sinking = 0;
     this.dropGhost();
   }
   addShip(i, v, sunk, animate, track = true) {
@@ -520,7 +558,7 @@ class View {
     outer.userData = { i, v, sunk, bob, ph: Math.random() * 6.28, L };
     if (sunk) {
       const lay = k => { bob.position.y = -.22 * k; bob.rotation.x = .26 * k; bob.rotation.z = -.1 * k; };
-      if (animate) { this.anims.push({ t: 0, dur: 2.8, f: k => lay(ease(k)) }); this.survive(cx - 4.5, cy - 4.5); } else lay(1);
+      if (animate) { this.anims.push({ t: 0, dur: 2.8, f: k => lay(ease(k)) }); this.survive(cx - 4.5, cy - 4.5); this.kraken(cx - 4.5, cy - 4.5, L, d); } else lay(1);
     }
     this.layer.add(outer); if (track) this.ships.set(i, outer);
     return outer;
@@ -650,7 +688,7 @@ class View {
       }
       this.o.sfx && this.o.sfx('sink', {});
       this.shake = Math.max(this.shake, 0.22);
-      { const s = sh.sunk[0], cc = s.v >> 1, d = s.v & 1, [ax, az] = cellXZ(cc), h = (LEN[s.i] - 1) / 2; this.cine({ look: new THREE.Vector3(ax + (d ? 0 : h), .5, az + (d ? h : 0)), zoom: .42, tilt: .34, yaw: .35, dur: 3.4 }); }
+      { const s = sh.sunk[0], cc = s.v >> 1, d = s.v & 1, [ax, az] = cellXZ(cc), h = (LEN[s.i] - 1) / 2; this.cine({ look: new THREE.Vector3(ax + (d ? 0 : h), .5, az + (d ? h : 0)), zoom: .36, tilt: .4, yaw: .3, dur: 5.2 }); }
       // marks on the wreck now read as sunk
       if (this.state) this.update(this.state);
     });
@@ -769,6 +807,7 @@ class View {
     if (this.flashT > 0) { this.flashT -= dt; this.flash.intensity *= Math.pow(0.02, dt); if (this.flashT <= 0) this.flash.intensity = 0; }
     this.addP.update(dt); this.smkP.update(dt);
     this.camera(dt);
+    this.rise(dt);
     if (this.labels.length) { this.cam.updateMatrixWorld(); this.labels = this.labels.filter(l => l.el.isConnected); this.labels.forEach(l => this.pin(l)); }
     if (!this.visible) return;
     this.renderer.render(this.scene, this.cam);
