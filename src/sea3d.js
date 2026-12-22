@@ -350,8 +350,8 @@ void main(){
   // ships, islands and the fort, mirrored and broken up by the ripples
   vec4 mp=uMirror*vec4(vPos,1.);
   vec4 ref=texture2D(uRefl, mp.xy/mp.w+N.xz*vec2(.03,.05));
-  float kr=clamp(fr+.62,0.,.82)*uRefOn;
-  col=col*(1.-ref.a*kr)+ref.rgb*kr*.86;
+  float kr=clamp(fr+mix(.66,.3,smoothstep(.55,.9,V.y)),0.,.84)*uRefOn;
+  col=col*(1.-ref.a*kr)+ref.rgb*kr*.92;
   float s=max(dot(R,uSunDir),0.);
   col+=mix(vec3(1.,.93,.78),vec3(.5,.62,.9),uNight)*(pow(s,700.)*mix(.8,2.4,uNight)+pow(s,45.)*mix(.02,.1,uNight));
   float foam=smoothstep(.42,.3,d)*smoothstep(.1,.2,d)*smoothstep(.35,.65,vn(p*7.+vec2(t*.6,-t*.4))*.6+vn(p*15.-t*.5)*.4);
@@ -443,7 +443,7 @@ class View {
     this.dist = new THREE.DataTexture(new Uint8Array(40 * 40 * 4), 40, 40); this.dist.magFilter = this.dist.minFilter = THREE.LinearFilter;
     this.mask = new THREE.DataTexture(new Uint8Array(100 * 4), 10, 10); this.mask.magFilter = this.mask.minFilter = THREE.NearestFilter;
     // the small "your sea" map goes without reflections
-    this.mirror = this.small ? null : new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    this.mirror = this.small ? null : new THREE.WebGLRenderTarget(4, 4, { samples: 4, colorSpace: THREE.SRGBColorSpace });
     this.mcam = new THREE.PerspectiveCamera();
     const none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true;
     const wu = this.wu = { uTime: { value: 0 }, uNight: { value: 0 }, uSunDir: { value: new THREE.Vector3(-0.42, 0.4, -0.82).normalize() }, uDist: { value: this.dist }, uMask: { value: this.mask },
@@ -574,7 +574,7 @@ class View {
   resize() {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
     this.renderer.setSize(w, h, false); this.cam.aspect = w / h;
-    if (this.mirror) { const k = Math.min(this.renderer.getPixelRatio() * .6, 1100 / w); this.mirror.setSize(Math.max(4, Math.round(w * k)), Math.max(4, Math.round(h * k))); }
+    if (this.mirror) { const k = Math.min(this.renderer.getPixelRatio() * .7, 1100 / w); this.mirror.setSize(Math.max(4, Math.round(w * k)), Math.max(4, Math.round(h * k))); }
     this.fit(); this.addP.mat.uniforms.uScale.value = this.smkP.mat.uniforms.uScale.value = h * this.renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov) / 2));
   }
   place(look, dist, tilt, yaw) {
@@ -854,12 +854,12 @@ class View {
     m.position.set(cam.position.x, -cam.position.y, cam.position.z); m.lookAt(dir.add(m.position)); m.updateMatrixWorld();
     m.projectionMatrix.copy(cam.projectionMatrix);
     this.wu.uMirror.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
-    // tilt the near plane onto the water (oblique clipping)
-    const pl = new THREE.Plane(UP, 0).applyMatrix4(m.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements;
+    // tilt the near plane onto the water (oblique clipping); Plane turns the vector it is given, so it gets its own copy
+    const pl = new THREE.Plane(UP.clone(), 0).applyMatrix4(m.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements;
     const q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
     c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1 - .002; e[14] = c.w;
     m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
-    const hide = [this.water, this.shadows, this.sky, this.reticle].filter(o => o.visible);
+    const hide = [this.water, this.shadows, this.sky, this.reticle, ...this.gulls.map(q => q.g)].filter(o => o.visible);
     hide.forEach(o => o.visible = false);
     const pts = [this.addP, this.smkP].map(p => p.mat.uniforms.uScale), was = pts[0].value, shrink = this.mirror.height / r.domElement.height;
     pts.forEach(u => u.value = was * shrink);
@@ -936,11 +936,12 @@ class View {
     this.rise(dt);
     if (this.labels.length) { this.cam.updateMatrixWorld(); this.labels = this.labels.filter(l => l.el.isConnected); this.labels.forEach(l => this.pin(l)); }
     if (!this.visible) return;
+    if (this.dim) this.wu.uRefOn.value = Math.max(0, this.wu.uRefOn.value - dt * .7);
     if (this.mirror && this.wu.uRefOn.value) this.reflect();
     this.renderer.render(this.scene, this.cam);
     this.perf = (this.perf || 0) * 0.97 + dt * 0.03; this.pf = (this.pf || 0) + 1;
     if (this.pf > 90 && this.perf > 0.04) { this.pf = 0; this.perf = 0.02; const r = this.renderer, pr = r.getPixelRatio();
-      if (pr > 1.01) { r.setPixelRatio(Math.max(1, pr * 0.7)); this.resize(); } else if (r.shadowMap.enabled) { r.shadowMap.enabled = false; this.scene.traverse(m => { if (m.material) m.material.needsUpdate = true; }); } else this.wu.uRefOn.value = 0; }
+      if (pr > 1.01) { r.setPixelRatio(Math.max(1, pr * 0.7)); this.resize(); } else if (r.shadowMap.enabled) { r.shadowMap.enabled = false; this.scene.traverse(m => { if (m.material) m.material.needsUpdate = true; }); } else this.dim = true; }
   }
   dispose() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); if (this.mirror) this.mirror.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); this.fx.remove(); }
 }
