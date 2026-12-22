@@ -133,7 +133,7 @@ background:#0b4d5c url(art/sea.webp) center/cover}
 .dock button{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);cursor:pointer;text-align:left;font-weight:800}
 .dock button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .dock button.done{opacity:.6}
-.dock img{height:44px;flex:none;margin:-8px -6px}
+.dock img{height:56px;flex:none;margin:-10px -4px}
 .place{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:start}
 @media(max-width:760px){.place{grid-template-columns:minmax(0,1fr)}}
 /* overlay + toast */
@@ -162,6 +162,21 @@ footer{padding:24px max(4vw,16px);text-align:center;color:var(--mut);font-size:1
 .cred summary{cursor:pointer;font-weight:800}.cred p{margin-top:8px}
 .turnbar.me{animation:tpulse 1.6s ease-in-out 2}@keyframes tpulse{50%{transform:scale(1.015);box-shadow:0 0 0 4px rgba(255,91,74,.35)}}
 @media(prefers-reduced-motion:reduce){.fxl{animation:none;opacity:0}.turnbar.me{animation:none}}
+
+/* dusk theme and full-width sea */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#08161f;--ink:#f3f1ea;--mut:#a7c2c6;--card:#0e2733;--line:#234a58;--sea:#127a86;--sea2:#06222c}
+body{background:radial-gradient(1200px 620px at 50% -80px,#3a2a44 0,transparent 70%),var(--bg)}
+.hero video.scene{display:block;width:100%;height:clamp(280px,48vw,min(78vh,640px));object-fit:cover}
+.hero:after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(8,22,31,.92));pointer-events:none}
+.hero .ttl{z-index:1}
+.g3 #v-battle .wrap,.g3 #v-place .wrap{max-width:1640px;padding:12px clamp(8px,1.4vw,22px) 30px}
+.g3 #tgt3,.g3 #pl3{aspect-ratio:auto;height:clamp(420px,calc(100vh - 225px),900px);border-radius:18px;overflow:hidden;box-shadow:0 18px 60px rgba(0,0,0,.45);border:2px solid var(--line);background:#0b3a4a}
+.g3 #pl3{height:clamp(420px,calc(100vh - 160px),900px)}
+.g3 .bt{grid-template-columns:minmax(0,1fr) 290px;gap:12px}
+.g3 .place{grid-template-columns:minmax(0,1fr) 310px;gap:14px}
+.g3 .bt .card,.g3 .place .card{padding:14px}
+@media(max-width:860px){.g3 .bt,.g3 .place{grid-template-columns:minmax(0,1fr)}
+.g3 #tgt3,.g3 #pl3{height:auto;aspect-ratio:1/1.05;border-radius:12px}}
 </style>
 </head>
 <body>
@@ -188,40 +203,7 @@ footer{padding:24px max(4vw,16px);text-align:center;color:var(--mut);font-size:1
 <main>
 <section id="v-home">
 <div class="hero">
-<svg class="scene" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-<defs>
-<linearGradient id="hs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient>
-<linearGradient id="hw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sea)"/><stop offset="1" style="stop-color:var(--sea2)"/></linearGradient>
-<g id="hp"><path d="M0 0Q-8 -60 12 -118" stroke="#6e4325" stroke-width="9" fill="none" stroke-linecap="round"/><g fill="#2f9e57"><path d="M12 -118Q-30 -140 -62 -104Q-24 -122 12 -112Z"/><path d="M12 -118Q50 -150 92 -112Q50 -128 12 -112Z"/><path d="M12 -118Q-6 -160 -40 -162Q-6 -146 10 -114Z"/><path d="M12 -118Q40 -166 70 -160Q38 -146 14 -114Z"/><path d="M12 -116Q30 -88 60 -80Q34 -100 14 -112Z"/></g><circle cx="7" cy="-110" r="6" fill="#5b3a1e"/><circle cx="18" cy="-108" r="6" fill="#5b3a1e"/></g>
-</defs>
-<rect width="1200" height="262" fill="url(#hs)"/>
-<circle cx="860" cy="150" r="66" style="fill:var(--sun)"/>
-<path d="M0 254Q90 226 170 244Q230 212 330 248L330 262H0Z" fill="#2f7f80" opacity=".5"/>
-<path d="M430 256Q500 238 560 252L560 262H430Z" fill="#2f7f80" opacity=".4"/>
-<rect y="252" width="1200" height="148" fill="url(#hw)"/>
-<g style="fill:var(--sun)" opacity=".45"><rect x="810" y="264" width="100" height="4" rx="2"/><rect x="826" y="279" width="70" height="4" rx="2"/><rect x="840" y="294" width="44" height="3" rx="1.5"/></g>
-<g transform="translate(300 236) scale(.32)"><path d="M0 40L120 40L104 64L14 64Z" fill="#3b2a1d"/><path d="M60 40V-60" stroke="#3b2a1d" stroke-width="6"/><path d="M62 -56Q100 -10 64 34Z" fill="#efe4c8"/></g>
-<ellipse cx="1080" cy="328" rx="170" ry="18" fill="#8ee3da" opacity=".35"/>
-<path d="M930 320Q1010 262 1120 280Q1190 296 1230 324Q1080 342 930 320Z" fill="#f1d59b"/>
-<path d="M930 320Q1080 342 1230 324L1230 332Q1080 352 930 320Z" fill="#d8b166"/>
-<use href="#hp" transform="translate(1040 302)"/><use href="#hp" transform="translate(1120 306) scale(.72)"/>
-<g transform="translate(540 182) scale(.92)">
-<path d="M0 90L330 90Q356 92 372 70L360 130Q300 152 40 148Q12 140 0 90Z" fill="url(#hh)"/>
-<path d="M0 92L0 54L76 54L86 92Z" fill="#6e4325"/>
-<path d="M8 100L364 100" stroke="#f4b731" stroke-width="4"/>
-<g fill="#2b1a0c"><rect x="96" y="108" width="14" height="10" rx="2"/><rect x="136" y="110" width="14" height="10" rx="2"/><rect x="176" y="111" width="14" height="10" rx="2"/><rect x="216" y="111" width="14" height="10" rx="2"/><rect x="256" y="110" width="14" height="10" rx="2"/><rect x="296" y="108" width="14" height="10" rx="2"/></g>
-<path d="M110 92V-40M210 92V-84M300 92V-22M350 82L440 58" stroke="#4f2f19" stroke-width="7"/>
-<path d="M70 -30Q110 -40 150 -30Q156 0 150 30Q110 22 70 30Q64 0 70 -30Z" fill="#fbf3df"/>
-<path d="M64 38Q110 30 156 38Q162 62 156 84Q110 78 64 84Q58 62 64 38Z" fill="#f0e2c0"/>
-<path d="M160 -74Q210 -86 260 -74Q268 -36 260 0Q210 -8 160 0Q152 -36 160 -74Z" fill="#fbf3df"/>
-<path d="M154 8Q210 0 266 8Q274 44 266 82Q210 74 154 82Q146 44 154 8Z" fill="#f0e2c0"/>
-<path d="M264 -14Q300 -22 336 -14Q342 14 336 42Q300 36 264 42Q258 14 264 -14Z" fill="#fbf3df"/>
-<path d="M304 -18L430 64L310 72Z" fill="#ece0bd"/>
-<path d="M210 -84L254 -74L210 -62Z" fill="#ff5b4a"/>
-</g>
-<g stroke="#1f3a3e" stroke-width="3" fill="none" stroke-linecap="round"><path d="M430 96q12 -10 24 0q12 -10 24 0"/><path d="M486 70q9 -8 18 0q9 -8 18 0"/></g>
-<g stroke="#fff" stroke-opacity=".28" stroke-width="3" fill="none"><path d="M0 352Q50 338 100 352T200 352T300 352T400 352T500 352"/><path d="M560 380Q610 366 660 380T760 380T860 380T960 380"/><path d="M700 330Q740 320 780 330T860 330"/></g>
-</svg>
+<video class="scene" src="video/hero.mp4" poster="video/hero.jpg" autoplay muted loop playsinline preload="auto" aria-label="A pirate galleon fires a broadside at sunset"></video>
 <div class="ttl"><h1>Cannon Cove</h1><p>Hide your fleet among the reefs, out-shoot up to three rival captains, and keep the last hull afloat to take the treasure.</p></div>
 </div>
 
@@ -412,7 +394,7 @@ const flagSVG=i=>{const[f,e]=FL[(i|0)%FL.length];const em={
 const SP=['galleon','frigate','brig','schooner','sloop'];
 const shipSVG=(i,v,cls='',sunk=!1)=>{const L=SH[i][1],c=v>>1,d=v&1;
   return`<img class="ship ${cls}" src="art/ship-${SP[i]}${sunk?'-x':''}${d?'-v':''}.webp" alt="" draggable="false" style="left:${c%10*10-5}%;top:${(c/10|0)*10-5}%;width:${(d?2:L+1)*10}%;height:${(d?L+1:2)*10}%">`};
-const dockSVG=i=>`<img src="art/ship-${SP[i]}.webp" alt="">`;
+const dockSVG=i=>`<img src="art/dock-${SP[i]}.webp" alt="">`;
 
 /* ---------- sound ---------- */
 const AU=(()=>{
@@ -471,12 +453,9 @@ const ships3=(P,all)=>P.fl?P.fl.map((v,i)=>({i,v,sunk:P.sunk[i]})).filter(x=>all
 const init3d=()=>{if(V3||init3d.busy||!window.Sea3D||!Sea3D.supported())return;init3d.busy=1;
   Sea3D.load('').then(()=>{
     const sfx=(n,o)=>AU.fx(n,o);
-    V3={tgt:Sea3D.view($('tgt3'),{sfx,onPick:c=>onTarget(c)}),
+    V3={tgt:Sea3D.view($('tgt3'),{sfx,war:!0,onPick:c=>onTarget(c)}),
         mine:Sea3D.view($('mine3'),{sfx,small:!0}),
         pl:Sea3D.view($('pl3'),{sfx,onPick:c=>placeAt(c),onHover:(c,t)=>{if(c==null||t==='mouse')ghost(c)}})};
-    const nt=()=>{const n=isNight();for(const k in V3)V3[k].setNight(n)};nt();
-    new MutationObserver(nt).observe(document.documentElement,{attributes:!0,attributeFilter:['data-theme']});
-    try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',nt)}catch(e){}
     for(const id of['tgt3','mine3','pl3'])$(id).hidden=!1;
     document.body.classList.add('g3');if(S.me)route()}).catch(e=>{console.warn('3D sea unavailable',e)})};
 addEventListener('sea3d',init3d);
