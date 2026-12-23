@@ -427,7 +427,7 @@ class View {
   constructor(host, o = {}) {
     this.host = host; this.o = o; this.small = !!o.small; this.war = !!o.war && !this.small;
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(devicePixelRatio || 1, this.small ? 1.5 : 1.75));
+    this.sharp = Math.min(devicePixelRatio || 1, this.small ? 1.5 : 2); r.setPixelRatio(this.sharp);
     r.shadowMap.enabled = !this.small; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1;
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -460,11 +460,11 @@ class View {
     for (let i = 0; i < at.count; i++) for (const k of ['X', 'Z']) { const u = at['get' + k](i); at['set' + k](i, 14 * u + 116 * u ** 5); }
     this.water = new THREE.Mesh(sheet, new THREE.ShaderMaterial({ uniforms: wu, vertexShader: WATER_VS, fragmentShader: WATER_FS }));
     this.water.frustumCulled = false; sc.add(this.water);
-    const shp = new THREE.Mesh(new THREE.PlaneGeometry(22, 14).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.14, depthWrite: false }));
+    const shp = new THREE.Mesh(new THREE.PlaneGeometry(22, 23).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.14, depthWrite: false }));
     shp.position.y = 0.03; shp.receiveShadow = true; shp.renderOrder = 1; sc.add(shp); this.shadows = shp;
     const T = textures();
     this.buoys();
-    if (!this.small) { const f = LIB.fort.clone(true); f.position.set(-7.3, 0, -6.6); f.rotation.y = .42; f.scale.setScalar(.92); sc.add(f); }
+    if (!this.small) { const f = this.fort = LIB.fort.clone(true); f.scale.setScalar(.92); sc.add(f); }
     this.layer = new THREE.Group(); sc.add(this.layer);
     this.addP = new Particles(this.small ? 900 : 2600, T.soft, true);
     this.smkP = new Particles(this.small ? 900 : 2600, T.puff, false);
@@ -510,10 +510,10 @@ class View {
     });
     const geo = new THREE.PlaneGeometry(0.46, 0.46).rotateX(-Math.PI / 2);
     const lab = (t, x, z) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: glyph(t), transparent: true, depthWrite: false, toneMapped: false })); m.position.set(x, 0.08, z); m.renderOrder = 2; g.add(m); };
-    for (let i = 0; i < 10; i++) { lab(COLS[i], i - 4.5, -5.45); lab(String(i + 1), -5.45, i - 4.5); }
+    for (let i = 0; i < 10; i++) { lab(COLS[i], i - 4.5, -5.4); lab(String(i + 1), -5.38, i - 4.5); }
   }
   flagship(kind, x, z, ry) {
-    const g = new THREE.Group(), bob = new THREE.Group(); bob.add(model(kind)); g.add(bob); g.position.set(x, 0, z); g.rotation.y = ry; g.scale.setScalar(kind === 'galleon' ? 1.12 : 1.25); this.scene.add(g);
+    const g = new THREE.Group(), bob = new THREE.Group(); bob.add(model(kind)); g.add(bob); g.position.set(x, 0, z); g.rotation.y = ry; g.scale.setScalar(kind === 'galleon' ? 1.05 : 1.14); this.scene.add(g);
     return { g, bob, kind, ph: Math.random() * 6, kick: 0, n: 0 };
   }
   rowboat(s) {
@@ -557,44 +557,80 @@ class View {
       this.gulls.push({ g, l, r, cx: rnd(-4, 4), cz: rnd(-9, -3), rad: rnd(2.5, 6), y: rnd(2.6, 4.2), sp: rnd(.2, .42) * (i % 2 ? 1 : -1), ph: rnd(0, 6.3) });
     }
   }
-  bindInput() {
-    const el = this.renderer.domElement; el.style.touchAction = 'manipulation';
-    const cellAt = e => {
-      const r = el.getBoundingClientRect(); const v = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      this.raycaster.setFromCamera(v, this.cam); const p = new THREE.Vector3();
-      if (!this.raycaster.ray.intersectPlane(this.plane, p)) return null;
-      const x = Math.floor(p.x + 5), z = Math.floor(p.z + 5); return x >= 0 && x < 10 && z >= 0 && z < 10 ? z * 10 + x : null;
-    };
-    el.addEventListener('pointermove', e => { const c = cellAt(e); if (c !== this.hover) { this.hover = c; this.paintMask(); this.o.onHover && this.o.onHover(c, e.pointerType); } });
-    el.addEventListener('pointerleave', () => { this.hover = null; this.paintMask(); this.o.onHover && this.o.onHover(null); });
-    el.addEventListener('click', e => { const c = cellAt(e); if (c != null && this.o.onPick) this.o.onPick(c, e); });
+  /* the square under a finger or the mouse, or null */
+  cell(e) {
+    const r = this.renderer.domElement.getBoundingClientRect(), p = new THREE.Vector3();
+    this.raycaster.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.cam);
+    if (!this.raycaster.ray.intersectPlane(this.plane, p)) return null;
+    const x = Math.floor(p.x + 5), z = Math.floor(p.z + 5); return x >= 0 && x < 10 && z >= 0 && z < 10 ? z * 10 + x : null;
   }
-  resize() {
+  bindInput() {
+    const el = this.renderer.domElement; el.style.touchAction = 'none';   // a finger on the sea plays: it never scrolls or zooms the page
+    const hover = (c, how) => { if (c !== this.hover) { this.hover = c; this.paintMask(); this.o.onHover && this.o.onHover(c, how); } };
+    // A finger taps, or slides to the right square: the marker follows it, and lifting it chooses that square. A mouse clicks, and drags ships too (o.grab)
+    let from = null, slid = false, hold = false, x0 = 0, y0 = 0, how = 'mouse';
+    el.addEventListener('pointerdown', e => {
+      if (!e.isPrimary) return; how = e.pointerType === 'mouse' ? 'mouse' : 'touch'; hold = how === 'touch' || (!!this.o.grab && !e.button); slid = false; x0 = e.clientX; y0 = e.clientY;
+      const c = this.cell(e); from = hold ? (c == null ? -1 : c) : null; if (hold) try { el.setPointerCapture(e.pointerId); } catch (x) { /* already gone */ }
+    });
+    el.addEventListener('pointermove', e => {
+      if (!e.isPrimary) return; const c = this.cell(e);
+      if (from != null && !slid && c !== from && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) { slid = true; this.o.onDrag && this.o.onDrag(from); }
+      hover(c, how);
+    });
+    el.addEventListener('pointerup', e => {
+      if (!e.isPrimary || from == null) return; const c = this.cell(e), was = slid; from = null;
+      if (was) this.o.onDrop && this.o.onDrop(c); else if (c != null && this.o.onPick) this.o.onPick(c, how);
+    });
+    el.addEventListener('pointercancel', () => { if (from != null && slid) this.o.onDrop && this.o.onDrop(null); from = null; hover(null); });
+    el.addEventListener('pointerleave', () => hover(null));
+    el.addEventListener('click', e => { if (hold) return; const c = this.cell(e); if (c != null && this.o.onPick) this.o.onPick(c, 'mouse'); });
+  }
+  resize(quiet) {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
+    const cap = Math.max(1, Math.sqrt(3.2e6 / (w * h)));   // a full screen of water is a lot of pixels: big sharp screens get a few less
+    this.renderer.setPixelRatio(Math.min(this.sharp, cap));
     this.renderer.setSize(w, h, false); this.cam.aspect = w / h;
     if (this.mirror) { const k = Math.min(this.renderer.getPixelRatio() * .7, 1100 / w); this.mirror.setSize(Math.max(4, Math.round(w * k)), Math.max(4, Math.round(h * k))); }
     this.fit(); this.addP.mat.uniforms.uScale.value = this.smkP.mat.uniforms.uScale.value = h * this.renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov) / 2));
+    if (this.drawn && this.visible && !quiet) this.draw();   // turned or unfolded: no blank picture until the next frame
   }
   place(look, dist, tilt, yaw) {
     const s = Math.sin(tilt);
     this.cam.position.set(look.x + dist * s * Math.sin(yaw), look.y + dist * Math.cos(tilt), look.z + dist * s * Math.cos(yaw));
     this.cam.lookAt(look);
   }
+  /* The board as large as the controls leave room for, in the middle of the screen. The host's CSS padding is the room the controls take. */
   fit() {
-    const cam = this.cam, a = cam.aspect;
-    this.tilt = a < 1 ? .52 : this.war ? .76 : .62;
-    const wide = this.war && a > 1.35;
-    const pts = []; if (wide) for (const x of [-8.1, 8.1]) for (const z of [-2.4, 2.6]) pts.push(new THREE.Vector3(x, .9, z));
-    for (const x of [-5.75, 5.75]) for (const z of [-5.75, 5.75]) pts.push(new THREE.Vector3(x, 0, z));
-    for (const x of [-4.8, 4.8]) pts.push(new THREE.Vector3(x, a < 1 ? .8 : 1.4, -4.6));
-    const look = this.look = new THREE.Vector3(0, 0, .15);
-    let lo = 5, hi = 120;
-    for (let i = 0; i < 28; i++) {
-      const d = (lo + hi) / 2; this.place(look, d, this.tilt, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-      const ok = pts.every(p => { const q = p.clone().project(cam); return Math.abs(q.x) < 0.99 && Math.abs(q.y) < 0.97; });
-      if (ok) hi = d; else lo = d;
-    }
-    this.baseDist = hi; this.place(look, hi, this.tilt, 0);
+    const cam = this.cam, w = this.host.clientWidth || 1, h = this.host.clientHeight || 1, a = w / h, up = a < 1.2;
+    const css = getComputedStyle(this.host), [pt, pr, pb, pl] = ['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(css['padding' + k]) || 0);
+    cam.fov = up && !this.small ? clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(.27) / a)), 32, 60) : 32;   // a screen held upright gets a taller lens: same board, more sea above and below
+    cam.clearViewOffset(); cam.updateProjectionMatrix();
+    const look = this.look = new THREE.Vector3(0, 0, .15), P = (x, y, z) => new THREE.Vector3(x, y, z);
+    const frame = [], all = [];
+    for (const x of [-5.02, 5.02]) for (const z of [-5.02, 5.02]) frame.push(P(x, 0, z));
+    for (const x of [-5.55, 5.55]) all.push(P(x, 0, -5.62), P(x, 0, 4.75)); for (const x of [-5.1, 5.1]) all.push(P(x, 0, up ? 5.2 : 5.62));
+    if (!this.war) for (const x of [-4.8, 4.8]) all.push(P(x, 1, -4.6));   // masts of the back row
+    const box = pts => { const b = [1e9, 1e9, -1e9, -1e9]; for (const p of pts) { const q = p.clone().project(cam), x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
+    // as near as the room allows. Returns the height left over
+    let far = 0; const near = tilt => {
+      let lo = 5, hi = 120;
+      for (let i = 0; i < 24; i++) {
+        const d = (lo + hi) / 2; this.place(look, d, tilt, 0); cam.updateMatrixWorld();
+        const b = box(all); if (b[2] - b[0] < w - pl - pr && b[3] - b[1] < h - pt - pb) hi = d; else lo = d;
+      }
+      far = hi; this.place(look, hi, tilt, 0); cam.updateMatrixWorld(); const b = box(all); return h - pt - pb - (b[3] - b[1]);
+    };
+    // a low, sideways look where the height is the limit; more from above where the width is, so the squares grow to fill the height
+    let t0 = this.small ? .52 : up ? .42 : .46, t1 = this.small ? .52 : up ? .42 : this.war ? .76 : .68;
+    if (near(t1) > 2 && t1 > t0) { for (let i = 0; i < 9; i++) { const t = (t0 + t1) / 2; if (near(t) > 2) t1 = t; else t0 = t; } near(t1); }
+    this.tilt = t1; this.baseDist = far;
+    // slide the picture until the frame is centred, or as near to it as the controls allow
+    const f = box(frame), b = box(all), slide = (mid, size, from, to, lo2, hi2) => clamp(size / 2 - mid, lo2 - from, Math.max(lo2 - from, hi2 - to));
+    cam.setViewOffset(w, h, -slide((f[0] + f[2]) / 2, w, b[0], b[2], pl, w - pr), -slide((f[1] + f[3]) / 2, h, b[1], b[3], pt, h - pb), w, h);
+    if (this.fort) { const side = this.war && !up ? 1 : -1; this.fort.position.set(7.3 * side, 0, -6.6); this.fort.rotation.y = -.42 * side; }   // clear of the small map in the corner
+    // the two flagships: beside the board, or above and below it on a screen held upright
+    if (this.flags) for (const [k, x, z, ry] of up ? [['near', -.1, 6.95, Math.PI + .1], ['far', -.3, -7.4, .1]] : [['near', -6.75, 1.5, Math.PI / 2 + .1], ['far', 6.75, -.5, -Math.PI / 2 - .1]]) { const g = this.flags[k].g; g.position.set(x, 0, z); g.rotation.y = ry; }
   }
   /* camera moves: dips toward the action and returns to the tactical view */
   cine(m) { if (!reduced() && !this.small) this.move = Object.assign({ t: 0, zoom: 0, tilt: 0, yaw: 0, look: this.look }, m); }
@@ -850,7 +886,7 @@ class View {
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion); dir.y = -dir.y;
     m.up.set(0, 1, 0).applyQuaternion(cam.quaternion); m.up.y = -m.up.y;
     m.position.set(cam.position.x, -cam.position.y, cam.position.z); m.lookAt(dir.add(m.position)); m.updateMatrixWorld();
-    m.projectionMatrix.copy(cam.projectionMatrix);
+    m.projectionMatrix.copy(cam.projectionMatrix); m.projectionMatrix.elements[8] *= -1;   // the mirror's picture is flipped left to right
     this.wu.uMirror.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
     // tilt the near plane onto the water (oblique clipping); Plane turns the vector it is given, so it gets its own copy
     const pl = new THREE.Plane(UP.clone(), 0).applyMatrix4(m.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements;
@@ -872,7 +908,7 @@ class View {
     if (document.hidden) return;
     const t = this.t, still = reduced();
     this.wu.uTime.value = t; SHIP_U.uTime.value = still ? 0 : t;
-    if (this.wantIntro && this.visible) { this.wantIntro = false; this.cine(this.flags ? { intro: true, look: new THREE.Vector3(-5.6, 1.25, -.2), zoom: .52, tilt: .56, yaw: 1.02, dur: 5 } : { intro: true, look: new THREE.Vector3(0, .9, -.4), zoom: .3, tilt: .5, yaw: -.6, dur: 4.2 }); }
+    if (this.wantIntro && this.visible) { this.wantIntro = false; this.cine(this.flags ? this.cam.aspect < 1.2 ? { intro: true, look: new THREE.Vector3(.2, 1.2, 6.6), zoom: .5, tilt: .5, yaw: .55, dur: 5 } : { intro: true, look: new THREE.Vector3(-5.6, 1.25, 1), zoom: .52, tilt: .56, yaw: 1.02, dur: 5 } : { intro: true, look: new THREE.Vector3(0, .9, -.4), zoom: .3, tilt: .5, yaw: -.6, dur: 4.2 }); }
     // anims
     for (let i = this.anims.length - 1; i >= 0; i--) { const a = this.anims[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.f(k); if (k >= 1) { this.anims.splice(i, 1); a.done && a.done(); } }
     // balls
@@ -935,11 +971,19 @@ class View {
     if (this.labels.length) { this.cam.updateMatrixWorld(); this.labels = this.labels.filter(l => l.el.isConnected); this.labels.forEach(l => this.pin(l)); }
     if (!this.visible) return;
     if (this.dim) this.wu.uRefOn.value = Math.max(0, this.wu.uRefOn.value - dt * .7);
-    if (this.mirror && this.wu.uRefOn.value) this.reflect();
-    this.renderer.render(this.scene, this.cam);
-    this.perf = (this.perf || 0) * 0.97 + dt * 0.03; this.pf = (this.pf || 0) + 1;
-    if (this.pf > 90 && this.perf > 0.04) { this.pf = 0; this.perf = 0.02; const r = this.renderer, pr = r.getPixelRatio();
-      if (pr > 1.01) { r.setPixelRatio(Math.max(1, pr * 0.7)); this.resize(); } else if (r.shadowMap.enabled) { r.shadowMap.enabled = false; this.scene.traverse(m => { if (m.material) m.material.needsUpdate = true; }); } else this.dim = true; }
+    this.pace(dt); this.draw();
+  }
+  draw() { this.drawn = true; if (this.mirror && this.wu.uRefOn.value) this.reflect(); this.renderer.render(this.scene, this.cam); }
+  /* Keeps it fluid. A slow phone gets a slightly softer picture, then no shadows, then no reflections.
+     If a softer picture doesn't help, the screen itself is held back (battery saver), and it stays sharp. */
+  pace(dt) {
+    this.perf = (this.perf || 0) * .97 + dt * .03; this.pf = (this.pf || 0) + 1; if (this.pf < 100) return;
+    const r = this.renderer, pr = r.getPixelRatio(), set = v => { this.sharp = v; this.resize(true); }, was = this.tried; this.tried = null;
+    if (was && this.perf < .04 && this.perf > was.perf * .88) { this.kept = true; set(was.pr); }
+    else if (!this.kept && this.perf > .023 && pr > 1.3) { this.tried = { pr, perf: this.perf }; set(Math.max(1.25, pr * .8)); }
+    else if (this.perf > .04) { if (pr > 1.01) set(Math.max(1, pr * .7)); else if (r.shadowMap.enabled) { r.shadowMap.enabled = false; this.scene.traverse(m => { if (m.material) m.material.needsUpdate = true; }); } else this.dim = true; }
+    else return;
+    this.pf = 0;
   }
   dispose() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); if (this.mirror) this.mirror.dispose(); this.renderer.dispose(); this.renderer.domElement.remove(); this.fx.remove(); }
 }

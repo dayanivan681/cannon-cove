@@ -3,8 +3,9 @@
 An original Caribbean pirate naval battle for 2–4 captains. Hide your fleet among reef islands, then take turns firing cannonballs, broadsides and spyglasses at rival seas. Last hull afloat takes the treasure.
 
 - **3D sea** built with three.js, its waves and foam sculpted in 3D Builds, with live reflections: ships, islands, cannon fire, splashes, explosions, fires and sinking wrecks.
-- **Sound and music**: cannon booms, whistles, splashes, wood cracks, ocean ambience, steel‑drum jingles and an original orchestral soundtrack. Toggle both from the header.
+- **Sound and music**: cannon booms, whistles, splashes, wood cracks, ocean ambience, steel‑drum jingles and an original orchestral soundtrack. Toggle both from the header, or from the menu button during a game.
 - **Online lobbies, no login**: host a cove (listed or invite‑only), share the link or 5‑letter code, and anyone can join. Practice against AI captains offline.
+- **Made for phones first**: the board fills the screen and the few controls sit around it, upright or on its side, on phones, foldables (it follows the screen when you fold it), tablets and computers. Drag ships with a finger, slide to aim, tap to fire. Added to the home screen it opens without the browser's bars.
 - Falls back to a 2D board when WebGL isn't available. Every cell stays reachable by keyboard and screen reader.
 
 ## How online play works
@@ -35,7 +36,7 @@ Then open http://localhost:8080.
 | `sfx/`, `music/` | Sound effects and music (MP3) |
 | `video/` | Home-page animation, rendered in Blender |
 | `tools/` | Blender scripts that build the boats (`boats.py`), export the game models (`gameships.py`) and make the kraken, fort and chest (`extras.py`). `sea/` holds the sea tile as 3D Builds parts and bakes it into `art/sea-*.webp`. `music/` holds the score: `samples.py` and `choir.py` index the instruments, `score.py` plays and mixes it |
-| `art/` | 2D sprites for the no‑WebGL fallback |
+| `art/` | 2D sprites for the no‑WebGL fallback, the water textures and the app icons (`manifest.webmanifest`) |
 | `src/` | Source of `sea3d.js`. Rebuild with `npm install && npm run build` in `src/` |
 
 ## Credits
