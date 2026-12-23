@@ -6,6 +6,7 @@ An original Caribbean pirate naval battle for 2–4 captains. Hide your fleet am
 - **Sound and music**: cannon booms, whistles, splashes, wood cracks, ocean ambience, steel‑drum jingles and an original orchestral soundtrack. Toggle both from the header, or from the menu button during a game.
 - **Online lobbies, no login**: host a cove (listed or invite‑only), share the link or 5‑letter code, and anyone can join. Practice against AI captains offline.
 - **Made for phones first**: the board fills the screen and the few controls sit around it, upright or on its side, on phones, foldables (it follows the screen when you fold it), tablets and computers. Drag ships with a finger, slide to aim, tap to fire. Added to the home screen it opens without the browser's bars.
+- **Built for 60 frames per second**: the sea is drawn in a few batches, and its sharpness adjusts by itself to what each device can keep up with. Add `?fps` to the address for a small meter, or `?q=0` (sharpest) to `?q=4` (lightest) to fix the level.
 - Falls back to a 2D board when WebGL isn't available. Every cell stays reachable by keyboard and screen reader.
 
 ## How online play works
